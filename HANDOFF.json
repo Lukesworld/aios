@@ -1,0 +1,13 @@
+{
+ "name": "AIOS",
+ "version": "v1",
+ "edition": "exceptionalism",
+ "name_proposal": "AetherOS (Ben to confirm)",
+ "iso": "build/aios-v1.iso",
+ "iso_sha256": "2bfb3822d1bffdeed9731c36e9466aa9d39b420520eb20c173140f5d78edb111",
+ "state_img": "build/state.img",
+ "build": "./build.sh",
+ "verify": "python3 tools/verify_v1.py",
+ "proof": "build/boot-log-v1.txt + build/aios-v1-desktop.png; all checks PASS except direct DNS (sandbox egress)",
+ "next": ["Ring3 ELF loader", "TLS/https", "UEFI/GOP", "larger self-training"]
+}
