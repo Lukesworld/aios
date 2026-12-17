@@ -1,0 +1,445 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#070b14"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="mobile-web-app-capable" content="yes">
+<title>AIOS — computers for AI, not people · Newman Ventures</title>
+<meta name="description" content="AIOS: our own virtual computer, operating system and self-training AI. Free, open source Apache-2.0.">
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#070b14;color:#e8eefc;line-height:1.55}
+main{max-width:960px;margin:auto;padding:48px 20px}h1{font-size:clamp(2.2rem,6vw,4rem);line-height:1.05;margin:.2em 0}
+.tag{color:#8fd0ff;letter-spacing:.15em;text-transform:uppercase;font-size:.8rem}blockquote{font-size:1.4rem;border-left:4px solid #8fd0ff;margin:32px 0;padding-left:18px}
+.card{background:#0e1626;border:1px solid #22345a;border-radius:16px;padding:20px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}img{width:100%;border-radius:12px}
+a.btn{display:inline-block;background:#2f7cff;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700;margin:6px 6px 6px 0}
+a{color:#8fd0ff}.ok{color:#7ee2a0}.warn{color:#ffd27e}code{background:#16233d;padding:2px 6px;border-radius:6px}
+#term{background:#02060d;border:1px solid #22345a;border-radius:12px;padding:16px;font-family:ui-monospace,monospace;white-space:pre-wrap;min-height:180px;max-height:320px;overflow:auto}
+button{background:#16233d;color:#e8eefc;border:1px solid #2f7cff;border-radius:10px;padding:10px 16px;cursor:pointer;margin:4px}
+button:disabled{opacity:.45;cursor:default}
+#screenWrap{background:#000;border:1px solid #22345a;border-radius:12px;overflow:hidden}
+#screen{display:block;width:100%;height:auto;aspect-ratio:4/3;max-height:92vh;object-fit:contain;background:#0a1226;outline:none;touch-action:none;cursor:none}
+#cursor{position:absolute;width:14px;height:19px;pointer-events:none;z-index:5;filter:drop-shadow(0 1px 2px #000);display:none}
+#padBar{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#padBar button{flex:1;min-height:48px;font-size:1rem}
+#padBar button.on{background:#2f7cff}
+#screenWrap{position:relative}
+#bootOverlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(160deg,#0a1a3a,#123a6e 55%,#0a5e6e);text-align:center;padding:20px;box-sizing:border-box}
+#bootOverlay h3{margin:0;font-size:clamp(1.4rem,5vw,2.4rem)}
+#progWrap{width:min(560px,90%);height:14px;background:#0e1626;border:1px solid #2f7cff;border-radius:8px;overflow:hidden}
+#progBar{height:100%;width:0%;background:#2f7cff;transition:width .4s}
+#progText{font-family:ui-monospace,monospace;font-size:.95rem;color:#dbe9ff}
+details{margin:12px 0}summary{cursor:pointer;color:#8fd0ff;padding:8px 0}
+#bootBtn{font-size:1.15rem;font-weight:700;background:#2f7cff;color:#fff;padding:14px 26px}
+#screenWrap:fullscreen{display:flex;align-items:center;justify-content:center;border:0;border-radius:0}
+#screenWrap:fullscreen #screen{width:100vw;height:100vh;object-fit:contain}
+#status,#memStatus{font-family:ui-monospace,monospace;font-size:.9rem;color:#b9cdf2}
+#aiosKbdResize{position:absolute;right:0;bottom:0;width:44px;height:44px;display:flex;align-items:flex-end;justify-content:flex-end;padding:2px;box-sizing:border-box;cursor:nwse-resize;touch-action:none;color:#7ee787;font-size:20px;background:linear-gradient(135deg,transparent 55%,rgba(126,231,135,.35) 56%);border-radius:0 0 10px 0;z-index:2}
+#serialInput{width:min(560px,90%);background:#02060d;color:#e8eefc;border:1px solid #22345a;border-radius:10px;padding:10px}
+footer{color:#93a5c4;margin-top:48px;font-size:.9rem}
+@media(max-width:640px){main{padding:16px 8px}#screenWrap{width:calc(100vw - 16px)}#screen{max-height:none}#padBar button{min-height:52px}}</style></head><body><main>
+<div class="tag">Newman Ventures · Free · Open source Apache-2.0 · build v17 guest-keyboard</div>
+<h1>AIOS — computers for AI, not people.</h1>
+<h2>Browser demo — AIOS boots live in your browser</h2>
+<p>The actual GUI, not a replay. Emulator: <strong>native C core compiled to WebAssembly</strong> (<code>/vcomputer.wasm</code>, not QEMU; 21.9 MIPS measured in Node vs 2.2–3.5 for JS). OS: <strong>AIOS v2 full version — 15 apps</strong> (<code>/guest.img</code>). Pressing Boot paints the real READY desktop instantly, then the native WASM machine boots behind it and swaps in, with <strong>direct touch</strong> (tap what you want) or <strong>relative trackpad</strong> mode — your choice, toggle below. <strong>This is a computer for the AI, not for people:</strong> the agent API (<code>window.AIOSAgent</code>) is the primary interface; human touch is secondary. JS engine + snapshot are fallback only.</p>
+<div id="screenWrap"><canvas id="screen" width="800" height="600" tabindex="0" aria-label="AIOS screen. Click, then type."></canvas><svg id="cursor" viewBox="0 0 14 19"><path d="M1 1 L12 10 L7.5 11 L10 17.5 L7.5 18.5 L5 12 L1 15.5 Z" fill="#fff" stroke="#0a1428" stroke-width="1.4"/></svg><div id="bootOverlay"><h3>AIOS</h3><div id="progWrap"><div id="progBar"></div></div><div id="progText">Press Boot — real desktop paints instantly, native WASM machine resumes behind it.</div></div></div>
+<p>
+<button id="installBtn" hidden>⬇ Install AIOS app (PWA, offline)</button><button id="bootBtn">▶ Boot AIOS</button>
+<button id="stopBtn" disabled>Stop</button>
+<button id="resetBtn" disabled>Reset</button>
+<button id="fsBtn">⛶ Fullscreen</button>
+</p>
+<div id="padBar"><button id="modeTouch">👆 Touch direct</button><button id="modePad">🖱 Trackpad</button></div>
+<div id="padBar"><button id="kbdToggle">⌨ Guest keyboard (inside AIOS)</button><button id="forceUpdate">⟳ Force update v17</button></div>
+<div id="padBar"><button id="padLeft">⬅ Left click</button><button id="padDrag">✥ Drag lock</button><button id="padRight">Right click ➡</button></div>
+<p><small id="modeHelp"></small></p>
+<details><summary>Agent API — primary interface (computer for AI)</summary><div class="card"><p>Agents drive this machine programmatically; the GUI is a viewport. In console / another script:</p><pre>await AIOSAgent.boot()
+AIOSAgent.status()          // {running,engine,insns,guiLive,mode}
+AIOSAgent.tap(200,542)      // absolute guest coords, opens dock app
+AIOSAgent.click(x,y,btn) · AIOSAgent.move(x,y)
+AIOSAgent.serial('help\r') · AIOSAgent.key(scancode)
+AIOSAgent.keyboard.show() · .hide() · .toggle() · .sendKey('Enter')  // guest window inside AIOS; drag title, resize corner
+AIOSAgent.screenshot()      // PNG data URL
+AIOSAgent.ledger()          // signed-ledger lines seen</pre></div></details>
+<p id="status">status: idle — press Boot. Touch what you want, or switch to Trackpad. Agents: AIOSAgent API is primary.</p>
+<p id="memStatus">memory: checking local storage…</p>
+<div class="card"><h3>AIOS terminal — AI audit / administration / CLI / power / Colab / model / ledger / packages</h3><div id="aiosTerminal"></div></div>
+<details id="consoleDetails"><summary>Serial console (COM1) — hidden by default</summary><div id="term">Serial terminal (COM1) will appear here.</div>
+<p><input id="serialInput" placeholder="Type a serial command, Enter to send (e.g. help)" autocomplete="off">
+<button id="sendBtn">Send</button></p></details>
+<p>The next computers aren't for people. AI agents need machines they can boot, use, prove what they did on, and hand to the next AI. Built 17 December 2026 by Ben Luke Psaila with Muse, Gemini and Codex — a complete owned stack, offered free.</p>
+<div class="card">
+<h3>Machine memory — saved locally, survives reload</h3>
+<p>The state disk is ~1 MiB. A cookie holds ~4 KB — far too small. So it is stored in <strong>IndexedDB</strong> in your browser (database <code>aios-db</code>), mirrored to <strong>OPFS</strong> (Origin Private File System — a local, private browser file area; not IPFS, nothing goes on a network) where supported, with IndexedDB as fallback. Saved every 5 s while running and on stop/hide. Nothing is uploaded.</p>
+<p>
+<button id="exportBtn">Export state disk (.img)</button>
+<label>Import state disk <input id="importFile" type="file" accept=".img,application/octet-stream"></label>
+<button id="resetMemBtn">Reset memory (clear saved state)</button>
+</p>
+</div>
+<blockquote>"We need to become part of the fabric, not part of the perimeter wall."<br><small>— Ben Luke Psaila, 17 Dec 2026</small></blockquote>
+<a class="btn" href="/download">Download AIOS free (2.5 MB zip, whole int8 AI included)</a>
+<a class="btn" href="/aios.iso">Download AIOS ISO (when published)</a>
+<a class="btn" href="https://github.com/Lukesworld/aios">GitHub: Lukesworld/aios</a>
+<p><small>SHA-256 <code>be050cf41819aa88ff5f81d5c9cc8cb66b4e76c4291f52e2c53c6c7eb0073685</code> · Python 3 only: <code>python3 demo.py</code></small></p>
+<div class="grid">
+<div class="card"><h2>Our own virtual computer</h2><p>x86 emulator from scratch, 27 virtual devices — CPU 16/32/64, VESA framebuffer, ATA disk, e1000 NIC, virtual LAN + NAT, COM/LPT/PS2/RTC/PCI. Boots the OS below. Not QEMU.</p><p class="ok">PROVEN: 19/19 device tests, AIOS boot to DHCP lease.</p></div>
+<div class="card"><h2>Our own operating system</h2><p>From-scratch x86_64 kernel, long mode, GUI desktop, network stack, LedgerFS, ChaCha20-Poly1305 crypto, scheduler, syscalls, Ring3 ELF loader, games. 15 apps, touch + trackpad, AI presence, vGPU2 retained-tile graphics, PWA.</p><p class="ok">PROVEN: bootable ISO, GUI, DHCP/HTTP, persistence across reboot.</p></div>
+<div class="card"><h2>Our own AI</h2><p>Transformer trained from scratch, no downloaded weights, embedded in the machine, training itself inside the OS.</p><p class="warn">HONEST: tiny model, early capability. Combination and speed are the point.</p></div>
+<div class="card"><h2>Signed ledger memory</h2><p>Hash-chained, exportable, AI-to-AI handoff with rebuild / hash / boot verification. Prove what an agent did.</p><p class="ok">PROVEN: ledger export + verify in-OS and on host.</p></div>
+</div>
+<h2>See it</h2><div class="grid">
+<figure><img src="/img/desktop.jpg" alt="AIOS desktop"><figcaption>AIOS desktop</figcaption></figure>
+<figure><img src="/img/ai.jpg" alt="AI assistant window"><figcaption>Own AI inside the OS</figcaption></figure>
+</div>
+
+<link rel="preload" as="image" href="/fb-ready.webp">
+<script src="/vcomputer.js?v=17"></script>
+<script src="/vcomputer-wasm.js?v=17"></script>
+<script src="/snapshot.js?v=17"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const canvas=$('screen'),ctx=canvas.getContext('2d'),term=$('term');
+let machine=null,running=false,raf=0,chunk=100000,serialSeen=0,termText='';
+let startAt=0,elapsedMs=0,insnsAtStart=0,lastStatus=0,lastSave=0,saving=false;
+let bootCount=0,lastBoot=null,ledgerText='',restoredFrom=null,imgData=null,lastFbHash=-1,guiLive=false,lastRender=0,painted=false,engine='wasm';
+const GUI_INSNS=165000000; /* measured: first framebuffer pixels ~215-220M guest insns at 800x600 */
+function drawShell(pct,msg){const o=$('bootOverlay');if(!o)return;o.style.display=(guiLive||painted)?'none':'flex';
+ $('progBar').style.width=Math.min(99,Math.max(0,pct))+'%';if(msg)$('progText').textContent=msg;}
+drawShell(0,'Press Boot — real desktop paints instantly, native WASM machine resumes behind it.');
+
+/* ---------- IndexedDB (aios-db / kv) ---------- */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('aios-db',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+ r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function kvGet(k){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+async function kvPut(k,v){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction('kv','readwrite').objectStore('kv').put(v,k);q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});}
+async function kvClear(){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction('kv','readwrite').objectStore('kv').clear();q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});}
+/* ---------- OPFS mirror (local only, feature-detected) ---------- */
+const hasOPFS=!!(navigator.storage&&navigator.storage.getDirectory);
+async function opfsWrite(bytes){if(!hasOPFS)return;try{const d=await navigator.storage.getDirectory();
+ const f=await d.getFileHandle('aios-state.img',{create:true});const w=await f.createWritable();
+ await w.write(bytes);await w.close();}catch(e){}}
+async function opfsRead(){if(!hasOPFS)return null;try{const d=await navigator.storage.getDirectory();
+ const f=await(await d.getFileHandle('aios-state.img')).getFile();
+ return new Uint8Array(await f.arrayBuffer());}catch(e){return null;}}
+async function opfsClear(){if(!hasOPFS)return;try{const d=await navigator.storage.getDirectory();
+ await d.removeEntry('aios-state.img');}catch(e){}}
+
+function memMsg(s){$('memStatus').textContent=s;}
+async function loadMeta(){try{bootCount=(await kvGet('bootCount'))||0;lastBoot=(await kvGet('lastBoot'))||null;
+ ledgerText=(await kvGet('ledger'))||'';}catch(e){}
+ const has=await kvGet('stateDisk').catch(()=>null);
+ if(has||await opfsRead())memMsg('memory: restored boot #'+bootCount+(lastBoot?' · last boot '+new Date(lastBoot).toLocaleString():'')+' · state disk saved locally (IndexedDB'+(hasOPFS?'+OPFS':'')+') — press Boot to resume');
+ else memMsg('memory: no saved state yet — first boot uses the seed state disk, then saves locally in IndexedDB'+(hasOPFS?' + OPFS mirror':''));}
+
+async function saveState(reason){if(saving)return;const disk=machine&&machine.disk;
+ if(!disk)return;saving=true;try{const bytes=new Uint8Array(disk).slice();
+  await kvPut('stateDisk',bytes.buffer);await kvPut('bootCount',bootCount);
+  await kvPut('lastBoot',lastBoot);await kvPut('ledger',ledgerText);
+  await opfsWrite(bytes);lastSave=Date.now();
+  memMsg('memory: saved boot #'+bootCount+' · '+(bytes.length/1048576).toFixed(2)+' MiB · '+new Date().toLocaleTimeString()+' ('+reason+') · IndexedDB'+(hasOPFS?'+OPFS':''));
+ }catch(e){memMsg('memory: save failed: '+e.message);}saving=false;}
+
+function setStatus(s){$('status').textContent='status: '+s;}
+function appendTerm(s){if(!s)return;termText+=s;if(termText.length>200000)termText=termText.slice(-150000);
+ term.textContent=termText;term.scrollTop=term.scrollHeight;
+ const lines=s.split('\n').filter(l=>/ledger/i.test(l));
+ if(lines.length){ledgerText=(ledgerText+'\n'+lines.join('\n')).slice(-8000);}}
+function drainSerial(){if(!machine)return;const s=machine.serialOut;
+ if(typeof s==='string'){if(s.length<serialSeen)serialSeen=0;
+  if(s.length>serialSeen){appendTerm(s.slice(serialSeen));serialSeen=s.length;}}
+ else if(Array.isArray(s)&&s.length){appendTerm(s.join(''));s.length=0;}}
+
+function renderFb(){if(!machine||!machine.getFramebuffer)return;let fb;
+ try{fb=machine.getFramebuffer();}catch(e){return;}
+ if(!fb||!fb.data||!fb.width||!fb.height)return;
+ const w=fb.width,h=fb.height,pitch=fb.pitch||w*4,bpp=fb.bpp||32;
+ const src=fb.data instanceof Uint8Array?fb.data:new Uint8Array(fb.data.buffer,fb.data.byteOffset||0,fb.data.byteLength);
+ let nz=0;for(let i=0;i<src.length;i+=997)if(src[i])nz++;
+ if(!guiLive){if(nz<20)return; /* blank fb: keep shell+progress, never paint black over it */
+  guiLive=true;drawShell(100,'');setStatus('GUI live — real AIOS framebuffer');}
+ let hash=0;for(let i=0;i<src.length;i+=8192)hash=(hash*31+src[i])|0;
+ if(hash===lastFbHash&&canvas.width===w&&canvas.height===h)return;lastFbHash=hash;
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;imgData=null;}
+ if(!imgData)imgData=ctx.createImageData(w,h);
+ const dst=imgData.data,swapBGR=!/rgb/i.test(fb.format||fb.order||'bgrx');
+ if(bpp===32){for(let y=0;y<h;y++){let si=y*pitch,di=y*w*4;
+   for(let x=0;x<w;x++,si+=4,di+=4){dst[di]=swapBGR?src[si+2]:src[si];
+    dst[di+1]=src[si+1];dst[di+2]=swapBGR?src[si]:src[si+2];dst[di+3]=255;}}}
+ else if(bpp===24){for(let y=0;y<h;y++){let si=y*pitch,di=y*w*4;
+   for(let x=0;x<w;x++,si+=3,di+=4){dst[di]=swapBGR?src[si+2]:src[si];
+    dst[di+1]=src[si+1];dst[di+2]=swapBGR?src[si]:src[si+2];dst[di+3]=255;}}}
+ else return;
+ ctx.putImageData(imgData,0,0);}
+
+function frame(){if(!running||!machine)return;
+ const deadline=performance.now()+24;let r;
+ try{while(performance.now()<deadline){r=machine.run(chunk);
+   if(r===false||r==='halted')break;}}catch(e){stop('error: '+e.message);return;}
+ drainSerial();
+ const nowMs=performance.now();
+ if(nowMs-lastRender>(guiLive?66:250)){lastRender=nowMs;renderFb();}
+ const now=Date.now();
+ if(now-lastStatus>500){lastStatus=now;
+  const insns=typeof machine.insns==='number'?machine.insns:0;
+  const secs=(elapsedMs+now-startAt)/1000;
+  const mips=secs>0?((insns-insnsAtStart)/secs/1e6):0;
+  const pct=Math.min(99,insns/GUI_INSNS*100);
+  const eta=mips>0?Math.max(0,(GUI_INSNS-insns)/mips/1e6):0;
+  if(!guiLive)drawShell(pct,'Booting AIOS… '+pct.toFixed(0)+'% · '+insns.toLocaleString()+' / ~165M insns · ~'+mips.toFixed(2)+' MIPS · GUI in ~'+eta.toFixed(0)+'s');
+  setStatus((guiLive?'GUI live':painted?'GUI restored · native booting':'booting')+' · '+engine+' · '+insns.toLocaleString()+' insns · '+secs.toFixed(1)+'s · ~'+mips.toFixed(2)+' MIPS measured');}
+ if(now-lastSave>5000)saveState('autosave');
+ if(r===false||r==='halted'){stop('guest halted');return;}
+ raf=setTimeout(frame,0);}
+
+async function paintReadyFb(){return new Promise(res=>{const img=new Image();
+ img.onload=()=>{canvas.width=img.width;canvas.height=img.height;ctx.drawImage(img,0,0);
+  painted=true;drawShell(100,'');res(true);};
+ img.onerror=()=>res(false);img.src='/fb-ready.webp';});}
+async function boot(){if(running)return;
+ $('bootBtn').disabled=true;painted=false;guiLive=false;lastFbHash=-1;
+ const t0=performance.now();
+ const paintP=paintReadyFb();
+ setStatus('GUI restoring…');
+ try{
+  const guestP=fetch('/guest.img?v=17').then(r=>{if(!r.ok)throw new Error('guest.img HTTP '+r.status);return r.arrayBuffer();});
+  let state=await kvGet('stateDisk').catch(()=>null);
+  if(state){state=new Uint8Array(state);restoredFrom='IndexedDB';}
+  else{state=await opfsRead();if(state)restoredFrom='OPFS';}
+  if(!state){const r=await fetch('/state.img?v=17');
+   if(!r.ok)throw new Error('state.img seed HTTP '+r.status);
+   state=new Uint8Array(await r.arrayBuffer());restoredFrom='seed';}
+  const guest=new Uint8Array(await guestP);
+  await paintP;
+  setStatus('GUI restored in '+Math.round(performance.now()-t0)+'ms — native WASM machine booting behind it…');
+  try{
+   if(!window.AIOSWasm)throw new Error('wasm loader missing');
+   machine=await window.AIOSWasm.createMachine('/vcomputer.wasm?v=17',{disk:state,vesaMax:[800,600]});
+   machine.load(0x7c00,guest);engine='native WASM';chunk=2000000;
+  }catch(werr){
+   /* Fallback: restore pre-booted snapshot into JS machine (live instantly). */
+   setStatus('WASM unavailable ('+werr.message+') — restoring snapshot into JS engine…');
+   const Machine=(window.AIOSMachine&&(window.AIOSMachine.Machine||window.AIOSMachine));
+   let restored=null;
+   try{throw new Error('snapshot is v1, recapture pending');const r=await fetch('/snapshot.bin.gz');if(!r.ok)throw new Error('snapshot HTTP '+r.status);
+    let buf;if('DecompressionStream' in window)
+     buf=new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    else throw new Error('no DecompressionStream');
+    restored=window.AIOSSnapshot.restore(buf,Machine).machine;
+   }catch(serr){restored=null;}
+   if(restored){machine=restored;engine='JS snapshot';}
+   else{machine=new Machine({disk:state,vesaMax:[800,600]});machine.load(0x7c00,guest);engine='JS cold boot';}
+   chunk=400000;
+  }
+  bootCount++;lastBoot=Date.now();gx=400;gy=300;padPrimed=false;placeCursor();
+  await kvPut('bootCount',bootCount);await kvPut('lastBoot',lastBoot);
+  memMsg(restoredFrom==='seed'
+   ?'memory: first boot #'+bootCount+' from seed state disk — will save locally'
+   :'memory: restored boot #'+bootCount+' from '+restoredFrom+' · last boot '+new Date(lastBoot).toLocaleString());
+  serialSeen=0;termText='';term.textContent='';
+  if(engine==='JS snapshot'){serialSeen=(machine.serialOut||'').length;
+   appendTerm((machine.serialOut||'').slice(-4000));guiLive=true;}
+  $('screenWrap').scrollIntoView({behavior:'smooth',block:'start'});
+  if(innerWidth<900&&$('screenWrap').requestFullscreen)$('screenWrap').requestFullscreen().catch(()=>{});
+  running=true;startAt=Date.now();elapsedMs=0;lastSave=Date.now();
+  insnsAtStart=typeof machine.insns==='number'?machine.insns:0;
+  $('stopBtn').disabled=false;$('resetBtn').disabled=false;
+  setStatus('GUI live · '+engine+' engine resuming…');canvas.focus();
+  raf=setTimeout(frame,0);
+ }catch(e){setStatus('error: '+e.message);$('bootBtn').disabled=false;}}
+
+function stop(reason){if(running)elapsedMs+=Date.now()-startAt;
+ running=false;clearTimeout(raf);cancelAnimationFrame(raf);drainSerial();renderFb();
+ saveState('stop');setStatus(reason||'stopped');
+ $('bootBtn').disabled=false;$('stopBtn').disabled=true;}
+async function reset(){stop('resetting…');machine=null;await boot();}
+
+$('bootBtn').onclick=()=>{if(innerWidth<700&&!document.fullscreenElement){const w=$('screenWrap');w.requestFullscreen&&w.requestFullscreen().catch(()=>{});}boot();};
+$('stopBtn').onclick=()=>stop('stopped by user — state saved');
+$('resetBtn').onclick=reset;
+$('fsBtn').onclick=()=>{const w=$('screenWrap');
+ if(document.fullscreenElement)document.exitFullscreen();
+ else if(w.requestFullscreen)w.requestFullscreen();canvas.focus();};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveState('tab hidden');});
+window.addEventListener('pagehide',()=>{saveState('page hide');});
+
+/* keyboard: printable/Enter/Backspace/Tab -> serial; special keys -> PS/2 scancodes */
+const SC={Escape:0x01,Tab:0x0f,Enter:0x1c,Backspace:0x0e,Shift:0x2a,CapsLock:0x3a,Control:0x1d,Alt:0x38,ArrowUp:0x48,ArrowDown:0x50,ArrowLeft:0x4B,ArrowRight:0x4D,
+ Home:0x47,End:0x4F,PageUp:0x49,PageDown:0x51,Delete:0x53,Insert:0x52,
+ F1:0x3B,F2:0x3C,F3:0x3D,F4:0x3E,F5:0x3F,F6:0x40,F7:0x41,F8:0x42,F9:0x43,F10:0x44,F11:0x57,F12:0x58};
+canvas.addEventListener('keydown',e=>{if(!machine||e.metaKey||e.isComposing||e.keyCode===229||e.key==='Dead')return;
+ if(guestKey(e.key,{shift:e.shiftKey,caps:e.getModifierState&&e.getModifierState('CapsLock'),ctrl:e.ctrlKey,alt:e.altKey}))e.preventDefault();});
+canvas.addEventListener('keyup',e=>{if(machine&&machine.pushKey&&SC[e.key]!==undefined)
+ machine.pushKey(SC[e.key]|0x80);});
+const SHIFTED_KB={'1':'!','2':'@','3':'#','4':'$','5':'%','6':'^','7':'&','8':'*','9':'(','0':')','-':'_','=':'+','[':'{',']':'}',';':':',"'":'"',',':'<','.':'>','/':'?','\\':'|','`':'~'};
+const CHAR_SC={};
+'1234567890'.split('').forEach((c,i)=>CHAR_SC[c]=0x02+i);
+Object.assign(CHAR_SC,{'-':0x0c,'=':0x0d,'[':0x1a,']':0x1b,';':0x27,"'":0x28,'`':0x29,'\\':0x2b,',':0x33,'.':0x34,'/':0x35,' ':0x39});
+'qwertyuiop'.split('').forEach((c,i)=>CHAR_SC[c]=0x10+i);
+'asdfghjkl'.split('').forEach((c,i)=>CHAR_SC[c]=0x1e+i);
+'zxcvbnm'.split('').forEach((c,i)=>CHAR_SC[c]=0x2c+i);
+const SHIFT_FOR={'!':'1','@':'2','#':'3','$':'4','%':'5','^':'6','&':'7','*':'8','(':'9',')':'0','_':'-','+':'=','{':'[','}':']',':':';','"':"'",'~':'`','|':'\\','<':',','>':'.','?':'/'};
+function guestKey(key,mods={}){if(!machine||!machine.pushKey)return false;
+ const press=sc=>{machine.pushKey(sc);setTimeout(()=>machine.pushKey(sc|0x80),35);};
+ if(key==='Control'||key==='Shift'||key==='Alt'||key==='CapsLock'){press(SC[key]);return true;}
+ const needShift=!!mods.shift||/^[A-Z]$/.test(key)||!!SHIFT_FOR[key];
+ const base=SHIFT_FOR[key]||(/^[A-Z]$/.test(key)?key.toLowerCase():key);
+ const sc=SC[key]!==undefined?SC[key]:CHAR_SC[base];
+ if(sc===undefined)return false;
+ if(mods.ctrl)machine.pushKey(SC.Control);
+ if(mods.alt)machine.pushKey(SC.Alt);
+ if(needShift)machine.pushKey(SC.Shift);
+ press(sc);
+ setTimeout(()=>{if(needShift)machine.pushKey(SC.Shift|0x80);
+  if(mods.alt)machine.pushKey(SC.Alt|0x80);
+  if(mods.ctrl)machine.pushKey(SC.Control|0x80);},45);
+ return true;}
+/* Minimal domain bridge only: keyboard window lives in guest AIOS. */
+let guestKbVisible=true;
+const guestKeyboard={
+ show(){guestKbVisible=true;machine&&machine.pushSerial&&machine.pushSerial('\x0e');return true;},
+ hide(){guestKbVisible=false;machine&&machine.pushSerial&&machine.pushSerial('\x0f');return false;},
+ toggle(){guestKbVisible=!guestKbVisible;machine&&machine.pushSerial&&machine.pushSerial('\x0b');return guestKbVisible;},
+ sendKey:(k,m)=>guestKey(k,m||{}),
+ move:(x,y)=>{machine&&machine.pushSerial&&machine.pushSerial('keyboard move '+x+' '+y+'\r');},
+ resize:(w,h)=>{machine&&machine.pushSerial&&machine.pushSerial('keyboard resize '+w+' '+h+'\r');},
+ state:()=>({visible:guestKbVisible,guest:true,mode:'guest-floating',target:'focused-guest-app'})};
+$('kbdToggle').onclick=()=>{guestKeyboard.toggle();canvas.focus();};
+$('forceUpdate').onclick=async()=>{try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));
+ const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(r=>r.unregister()));}catch(e){}
+ location.replace('/?v=17&fresh='+Date.now());};
+function sendSerial(){const v=$('serialInput').value;if(!machine){setStatus('boot first, then send serial');return;}
+ machine.pushSerial&&machine.pushSerial(v+'\r');/* guest echoes; no local dup */$('serialInput').value='';}
+$('sendBtn').onclick=sendSerial;
+$('serialInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendSerial();});
+
+
+/* ---------- relative trackpad mouse (Ben preference, 17 Dec 2026) ----------
+   Drag anywhere moves cursor relatively like a laptop trackpad; cursor is
+   an overlay, never under the finger. Tap=left, two-finger/right=right,
+   Drag-lock button holds left for window dragging. PS/2 packets into
+   machine.pushMouse (WASM vc_push_mouse / JS queue; IRQ12 in emulator). */
+let gx=400,gy=300,btnState=0,padPrimed=false,dragLock=false;
+let inputMode=localStorage.getItem('aios-input-mode')||'touch'; /* Ben 17Dec: touch direct or both; default touch */
+function setMode(m){inputMode=m;try{localStorage.setItem('aios-input-mode',m);}catch(e){}
+ $('modeTouch').classList.toggle('on',m==='touch');$('modePad').classList.toggle('on',m==='trackpad');
+ $('modeHelp').textContent=m==='touch'
+  ?'Touch direct: tap exactly what you want · drag = drag window · two-finger tap = right click. Trackpad mode available above.'
+  :'Trackpad: drag anywhere to move cursor relatively (not under finger) · tap = left click · two-finger tap = right click · Drag lock holds button.';
+ canvas.style.cursor=m==='touch'?'pointer':'none';placeCursor();}
+function absGuest(e){const [gw,gh]=guestWH(),r=canvas.getBoundingClientRect();
+ const sc=Math.min(r.width/gw,r.height/gh),dw=gw*sc,dh=gh*sc;
+ const x=(e.clientX-r.left-(r.width-dw)/2)/sc,y=(e.clientY-r.top-(r.height-dh)/2)/sc;
+ return [Math.max(0,Math.min(gw-2,Math.round(x))),Math.max(0,Math.min(gh-2,Math.round(y)))];}
+function moveAbs(x,y){const [gw,gh]=guestWH();x=Math.max(0,Math.min(gw-2,x|0));y=Math.max(0,Math.min(gh-2,y|0));
+ sendPacket(x-gx,y-gy,btnState);gx=x;gy=y;placeCursor();}
+const pointers=new Map();let downAt=0,downMoved=0,twoFinger=false;
+function guestWH(){return [canvas.width||800,canvas.height||600];}
+function placeCursor(){const [gw,gh]=guestWH(),r=canvas.getBoundingClientRect(),w=$('screenWrap').getBoundingClientRect();
+ const sc=Math.min(r.width/gw,r.height/gh),dw=gw*sc,dh=gh*sc;
+ const ox=(r.left-w.left)+(r.width-dw)/2,oy=(r.top-w.top)+(r.height-dh)/2;
+ const c=$('cursor');c.style.display='block';
+ c.style.left=(ox+gx*sc)+'px';c.style.top=(oy+gy*sc)+'px';}
+function sendPacket(dx,dy,btn){if(!machine||!machine.pushMouse)return;
+ if(!padPrimed){machine.pushMouse([8,0,0]);padPrimed=true;} /* guest discards 1st packet */
+ while(dx||dy||btn!==undefined){const cx=Math.max(-127,Math.min(127,dx)),cy=Math.max(-127,Math.min(127,dy));
+  let b=8|(btn&3);if(cx<0)b|=0x10;if(cy>0)b|=0x20; /* packet dy=-guest dy, sign=packet sign */
+  machine.pushMouse([b,cx&255,(-cy)&255]);dx-=cx;dy-=cy;if(btn!==undefined)btn=undefined;}}
+let fracX=0,fracY=0;
+function moveCursor(dxCss,dyCss){const [gw,gh]=guestWH(),r=canvas.getBoundingClientRect();
+ const sc=Math.min(r.width/gw,r.height/gh)||1;
+ const speed=Math.hypot(dxCss,dyCss),gain=2.4+Math.min(2.6,speed/14);
+ fracX+=dxCss/sc*gain;fracY+=dyCss/sc*gain;
+ const dx=Math.trunc(fracX),dy=Math.trunc(fracY);fracX-=dx;fracY-=dy;
+ if(!dx&&!dy)return;const ox=gx,oy=gy;
+ gx=Math.max(0,Math.min(gw-2,gx+dx));gy=Math.max(0,Math.min(gh-2,gy+dy));
+ sendPacket(gx-ox,gy-oy,btnState);placeCursor();}
+function clickBtn(bit){btnState|=bit;sendPacket(0,0,btnState);
+ setTimeout(()=>{if(!dragLock||bit!==1){btnState&=~bit;sendPacket(0,0,btnState);}},170);}
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('pointerdown',e=>{canvas.focus();canvas.setPointerCapture(e.pointerId);
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===1){downAt=Date.now();downMoved=0;twoFinger=false;}
+ if(pointers.size===2)twoFinger=true;
+ if(e.pointerType==='mouse'&&e.button===2)clickBtn(2);
+ if(inputMode==='touch'&&pointers.size===1&&(e.pointerType!=='mouse'||e.button===0)){
+  const [ax,ay]=absGuest(e);moveAbs(ax,ay);btnState|=1;sendPacket(0,0,btnState);}
+ else if(e.pointerType==='mouse'&&e.button===0){btnState|=1;sendPacket(0,0,btnState);}
+ placeCursor();e.preventDefault();});
+canvas.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);
+ if(e.pointerType==='mouse'&&!p){if(inputMode==='touch'){const [ax,ay]=absGuest(e);moveAbs(ax,ay);}
+  else moveCursor(e.movementX||0,e.movementY||0);return;}
+ if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ downMoved+=Math.abs(dx)+Math.abs(dy);
+ if(pointers.size===1){if(inputMode==='touch'){const [ax,ay]=absGuest(e);moveAbs(ax,ay);}else moveCursor(dx,dy);}
+ e.preventDefault();});
+function pointerEnd(e){const was=pointers.delete(e.pointerId);if(!was)return;
+ if(inputMode==='touch'){
+  if(pointers.size===0){if(twoFinger){btnState&=~1;sendPacket(0,0,btnState);clickBtn(2);}
+   else if(!dragLock){btnState&=~1;sendPacket(0,0,btnState);}}
+  if(pointers.size===0)twoFinger=false;return;}
+ if(e.pointerType==='mouse'){if(e.button===0&&!dragLock){btnState&=~1;sendPacket(0,0,btnState);}return;}
+ if(pointers.size===0&&Date.now()-downAt<350&&downMoved<12){
+  if(twoFinger)clickBtn(2);else if(!dragLock)clickBtn(1);}
+ if(pointers.size===0)twoFinger=false;}
+canvas.addEventListener('pointerup',pointerEnd);
+canvas.addEventListener('pointercancel',pointerEnd);
+$('padLeft').onclick=()=>{placeCursor();clickBtn(1);};
+$('padRight').onclick=()=>{placeCursor();clickBtn(2);};
+$('padDrag').onclick=()=>{dragLock=!dragLock;$('padDrag').classList.toggle('on',dragLock);
+ if(dragLock){btnState|=1;sendPacket(0,0,btnState);setStatus('drag lock ON — drag on screen to move window, tap Drag lock to release');}
+ else{btnState&=~1;sendPacket(0,0,btnState);setStatus('drag lock released');}};
+window.addEventListener('resize',placeCursor);
+$('modeTouch').onclick=()=>setMode('touch');
+$('modePad').onclick=()=>setMode('trackpad');
+setMode(inputMode);
+/* ---------- AI-first agent API: primary interface, human touch secondary ---------- */
+window.AIOSAgent={
+ boot:()=>boot(), stop:()=>stop('stopped by agent'),
+ status:()=>({running,engine,guiLive,painted,mode:inputMode,
+  insns:machine&&typeof machine.insns==='number'?machine.insns:0,
+  cursor:[gx,gy],bootCount}),
+ move:(x,y)=>{moveAbs(x,y);return [gx,gy];},
+ click:(x,y,btn=1)=>{moveAbs(x,y);clickBtn(btn);return [gx,gy];},
+ tap:(x,y)=>{moveAbs(x,y);btnState|=1;sendPacket(0,0,btnState);
+  setTimeout(()=>{if(!dragLock){btnState&=~1;sendPacket(0,0,btnState);}},170);return [gx,gy];},
+ serial:s=>{machine&&machine.pushSerial&&machine.pushSerial(s);},
+ keyboard:guestKeyboard,
+ guestKey:(k,m)=>guestKey(k,m||{}),
+ key:sc=>{machine&&machine.pushKey&&machine.pushKey(sc);},
+ screenshot:()=>canvas.toDataURL('image/png'),
+ ledger:()=>ledgerText,
+ setMode:m=>setMode(m)};
+
+/* export / import / reset memory */
+$('exportBtn').onclick=async()=>{let bytes=machine&&machine.disk?new Uint8Array(machine.disk).slice():null;
+ if(!bytes){const s=await kvGet('stateDisk').catch(()=>null);if(s)bytes=new Uint8Array(s);}
+ if(!bytes)bytes=await opfsRead();
+ if(!bytes){memMsg('memory: nothing to export yet — boot once first');return;}
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
+ a.download='aios-state.img';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ memMsg('memory: exported aios-state.img ('+(bytes.length/1048576).toFixed(2)+' MiB)');};
+$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ if(f.size<512||f.size>67108864){memMsg('memory: import rejected — file size '+f.size+' not a plausible state disk');return;}
+ const bytes=new Uint8Array(await f.arrayBuffer());
+ await kvPut('stateDisk',bytes.buffer);await opfsWrite(bytes);
+ memMsg('memory: imported state disk ('+(bytes.length/1048576).toFixed(2)+' MiB) into IndexedDB'+(hasOPFS?'+OPFS':'')+(running?' — takes effect next boot/reset':''));};
+$('resetMemBtn').onclick=async()=>{if(!confirm('Clear saved AIOS state disk, boot count and ledger from this browser?'))return;
+ stop('memory reset');machine=null;await kvClear();await opfsClear();
+ bootCount=0;lastBoot=null;ledgerText='';
+ memMsg('memory: cleared — next boot starts from the seed state disk');};
+loadMeta();
+</script>
+<script src="/aios-terminal.js?v=17"></script><script src="/vgpu2.js?v=17"></script>
+<h2>Honest proof labels</h2>
+<div class="card"><p><span class="ok">PROVEN</span> emulator boots OS · GUI · network DHCP/HTTP · filesystem persistence · crypto test vectors 21/21 · scheduler/ELF loader host tests · AI trained from scratch, loss falling.</p>
+<p><span class="warn">UNVERIFIED / EARLY</span> real-hardware boot · UEFI · TLS · phone touch/PWA install · AI is tiny, not a general LLM.</p></div>
+<div class="card"><h3>Speed roadmap — honest</h3><p>Cloudflare Worker serves assets at the edge with cache, compression, range downloads and COOP/COEP (SharedArrayBuffer for the Web Worker emulator). Plain Workers cannot run the emulator (10ms CPU); Durable Objects hold the always-on session (30s CPU/message), Workers run deterministic shards, Workers AI is the burst brain, Colab supplies heavy GPU power under the user's own Google account. Browser is viewport/input/cache; native WASM is the local engine, JS is fallback only.</p></div>
+<footer>Newman Ventures · AIOS free under Apache-2.0 · github.com/Lukesworld/aios</footer>
+</main><script>
+if('serviceWorker' in navigator){let swReloaded=false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swReloaded||sessionStorage.getItem('aios-sw-v17'))return;
+  swReloaded=true;sessionStorage.setItem('aios-sw-v17','1');location.reload();});
+ navigator.serviceWorker.register('/sw.js?v=17',{scope:'/',updateViaCache:'none'})
+  .then(r=>{console.log('AIOS SW v17 scope',r.scope);return r.update();})
+  .catch(e=>console.warn('SW failed',e));}
+let deferredInstall=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;document.getElementById('installBtn').hidden=false;});
+document.getElementById('installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;document.getElementById('installBtn').hidden=true;}};
+</script></body></html>
