@@ -1,0 +1,39 @@
+
+AIOS v1 BOOT exceptionalism edition
+from-scratch x86_64 kernel, long mode, identity paging 4GiB
+session=00000000a1073304 (ephemeral, no baked key)
+disk: ATA state sectors=1024
+state disk: fresh, formatted LedgerFS-lite
+ai-core transformer: loaded int8 weights bytes=87832 params=87680
+net: e1000 MAC 52:54:00:12:34:56 link up
+DHCP offer 10.0.2.15 from 10.0.2.2
+DHCP lease ip=10.0.2.15 mask=255.255.255.0 gw=10.0.2.2 dns=10.0.2.3
+
+--- VComputer state ---
+{
+ "mode": 64,
+ "rip": "0x10410f",
+ "insns": 12845056,
+ "stop": "time limit",
+ "ticks": 844,
+ "regs": {
+  "rax": "0x84b8",
+  "rcx": "0xe74e9",
+  "rdx": "0x1a",
+  "rbx": "0x70b21",
+  "rsp": "0x6ff9f8",
+  "rbp": "0x2b110",
+  "rsi": "0x28212e0",
+  "rdi": "0x2800000",
+  "r8": "0xe",
+  "r9": "0xf2",
+  "r10": "0x5",
+  "r11": "0x2b8",
+  "r12": "0x5c8",
+  "r13": "0xe74e9",
+  "r14": "0x2b9",
+  "r15": "0x3c10"
+ },
+ "serial_bytes": 441
+}
+framebuffer -> tests/aios-fb.ppm

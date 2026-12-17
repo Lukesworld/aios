@@ -1,0 +1,52 @@
+2026-12-16T20:46:26+0000 snapshot state-20261216-204626-host-start.img sha256=30e14955ebf13522
+2026-12-16T20:46:26+0000 guest started pid=11540 boot#1 ram=128MB
+2026-12-16T20:46:30+0000 initial boot ready=True
+2026-12-16T20:46:30+0000 serving http://127.0.0.1:18765 (localhost only)
+2026-12-16T20:46:32+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:46:35+0000 http "POST /command HTTP/1.1" 200 -
+2026-12-16T20:46:35+0000 http "POST /command HTTP/1.1" 200 -
+2026-12-16T20:46:35+0000 http "POST /command HTTP/1.1" 403 -
+2026-12-16T20:46:36+0000 http "GET /ledger HTTP/1.1" 200 -
+2026-12-16T20:46:37+0000 http "POST /command HTTP/1.1" 200 -
+2026-12-16T20:46:37+0000 snapshot state-20261216-204637-api.img sha256=212f54bd68d743a9
+2026-12-16T20:46:37+0000 http "POST /snapshot HTTP/1.1" 200 -
+2026-12-16T20:46:39+0000 restarting guest: api
+2026-12-16T20:46:39+0000 snapshot state-20261216-204639-pre-restart.img sha256=212f54bd68d743a9
+2026-12-16T20:46:45+0000 guest stopped rc=0
+2026-12-16T20:46:46+0000 guest started pid=11608 boot#2 ram=128MB
+2026-12-16T20:46:49+0000 restart ready=True
+2026-12-16T20:46:49+0000 http "POST /command HTTP/1.1" 200 -
+2026-12-16T20:46:50+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:46:50+0000 http "GET /ledger HTTP/1.1" 200 -
+2026-12-16T20:46:52+0000 http "POST /command HTTP/1.1" 200 -
+2026-12-16T20:46:55+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:47:01+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:47:09+0000 signal 15: shutting down
+2026-12-16T20:47:09+0000 guest stopped rc=0
+Traceback (most recent call last):
+  File "/home/hatch/workspace/ai-os/host/aios-host.py", line 447, in <module>
+    print(json.dumps(snapshot("cli"), indent=2))
+^^^^^^
+  File "/home/hatch/workspace/ai-os/host/aios-host.py", line 443, in main
+    s.add_argument("--max-restarts", type=int, default=5)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/ai-os/host/aios-host.py", line 425, in serve
+    pass
+^^^^^^^^^
+  File "/usr/lib/python3.12/socketserver.py", line 235, in serve_forever
+    ready = selector.select(poll_interval)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/selectors.py", line 415, in select
+    fd_event_list = self._selector.poll(timeout)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/ai-os/host/aios-host.py", line 408, in shutdown
+    log("initial boot ready=%s" % ready)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/ai-os/host/aios-host.py", line 42, in log
+    print(line, flush=True)
+  File "/home/hatch/workspace/ai-os/host/aios-host.py", line 408, in shutdown
+    log("initial boot ready=%s" % ready)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/ai-os/host/aios-host.py", line 42, in log
+    print(line, flush=True)
+RuntimeError: reentrant call inside <_io.BufferedWriter name='<stdout>'>

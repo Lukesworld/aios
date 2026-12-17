@@ -1,0 +1,18 @@
+AIOS VComputer v1 — our own virtual computer (not QEMU)
+27 virtual devices · x86 16/32/64 · e1000 + virtual LAN + NAT
+
+
+AIOS v1 BOOT exceptionalism edition
+from-scratch x86_64 kernel, long mode, identity paging 4GiB
+session=00000000a1073434 (ephemeral, no baked key)
+disk: ATA state sectors=2048
+state disk: fresh, formatted LedgerFS-lite
+ai-core transformer: loaded int8 weights bytes=87832 params=87680
+net: e1000 MAC 52:54:00:12:34:56 link up
+DHCP offer 10.0.2.15 from 10.0.2.2
+DHCP lease ip=10.0.2.15 mask=255.255.255.0 gw=10.0.2.2 dns=10.0.2.3
+
+[demo] 3,000,000 guest instructions in 39.8s · mode 64-bit · stop: instruction limit
+[demo] e1000 tx=2 rx=2 LAN=['dhcp-offer', 'dhcp-ack']
+[demo] VESA mode 0x115 · fb_ok path taken · next: GUI draw (speed wall, see README)
+[demo] framebuffer -> tests/demo-fb.png (blank until first GUI blit completes)

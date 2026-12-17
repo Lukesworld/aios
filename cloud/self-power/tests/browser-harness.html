@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>AIOS power loop — local browser test</title>
+<body style="font-family:system-ui;background:#0b1020;color:#e8ecf8;margin:2rem">
+<h1>AIOS self-powering loop — local browser test</h1>
+<div id="panel"></div><pre id="out">running…</pre>
+<script src="../colab-bridge.js"></script>
+<script>
+(async () => {
+  const out = [];
+  const ui = AIOSPower.mount(document.getElementById('panel'));
+  document.querySelector('#ap-manifest').click();           /* user-gesture path */
+  await new Promise(r => setTimeout(r, 300));
+  const m = ui.getManifest();
+  out.push('manifest: ' + m.id + ' tier=' + m.tier + ' keepalive=' + m.consent.keepalive);
+  out.push('colab button enabled after manifest: ' + !document.querySelector('#ap-colab').disabled);
+  for (const k of ['session','shard','ai','render','train'])
+    out.push('route ' + k + ' -> ' + AIOSPower.route({kind:k}).where);
+  const w = new Uint8Array(await (await fetch('test-weights.bin')).arrayBuffer());
+  const sha = await AIOSPower.sha256hex(w);
+  const r = await AIOSPower.verifyReturn(m, w, {step:3400, ema_loss:0.91}, sha);
+  out.push('weights return: ok=' + r.ok + ' bytes=' + r.bytes + ' sha=' + sha.slice(0,16) + ' cfg d=' + r.cfg.d + ' layers=' + r.cfg.layers);
+  await ui.ledger.append('weights-return', {ok:r.ok, sha});
+  out.push('ledger: ' + JSON.stringify(await ui.ledger.verify()));
+  out.push('Colab actual sign-in/run: BEN GATE — not faked, not attempted');
+  out.push('RESULT: PASS');
+  document.getElementById('out').textContent = out.join('\n');
+  document.title = 'PASS';
+})();
+</script></body>

@@ -1,0 +1,39 @@
+
+AIOS v1 BOOT exceptionalism edition
+from-scratch x86_64 kernel, long mode, identity paging 4GiB
+session=00000000a104d224 (ephemeral, no baked key)
+disk: ATA state sectors=2048
+state disk: fresh, formatted LedgerFS-lite
+ai-core transformer: FAILED rc=-5 params=0
+net: no e1000 NIC found
+fb addr=0x00000000 GUI desktop 1280x1024 FALLBACK no fb
+READY
+AIOS> 
+--- VComputer state ---
+{
+ "mode": 64,
+ "rip": "0x103ad5",
+ "insns": 13631488,
+ "stop": "time limit",
+ "ticks": 138333,
+ "regs": {
+  "rax": "0x20",
+  "rcx": "0x20",
+  "rdx": "0x0",
+  "rbx": "0x21c3e",
+  "rsp": "0x6ffaa8",
+  "rbp": "0x10f448",
+  "rsi": "0x6ffad0",
+  "rdi": "0x20",
+  "r8": "0x0",
+  "r9": "0x1",
+  "r10": "0x0",
+  "r11": "0x0",
+  "r12": "0x1",
+  "r13": "0x0",
+  "r14": "0x0",
+  "r15": "0x800"
+ },
+ "serial_bytes": 356
+}
+framebuffer -> tests/aios-fb.ppm

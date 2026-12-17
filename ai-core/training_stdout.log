@@ -1,0 +1,39 @@
+corpus_tokens=295960 cfg={'vocab': 128, 'ctx': 64, 'd': 64, 'layers': 2, 'heads': 4, 'ffn': 128}
+params=87680
+step 1/900 loss 4.8516 gradnorm 1.19 lr 0.00310 elapsed 0.2s
+step 50/900 loss 2.6534 gradnorm 0.56 lr 0.00308 elapsed 12.0s
+step 100/900 loss 2.3728 gradnorm 0.55 lr 0.00301 elapsed 24.3s
+step 150/900 loss 2.1758 gradnorm 0.72 lr 0.00290 elapsed 40.7s
+step 200/900 loss 2.0973 gradnorm 0.88 lr 0.00275 elapsed 57.1s
+step 250/900 loss 1.7112 gradnorm 0.97 lr 0.00256 elapsed 69.3s
+step 300/900 loss 1.5726 gradnorm 1.19 lr 0.00235 elapsed 84.6s
+step 350/900 loss 1.6069 gradnorm 1.76 lr 0.00211 elapsed 97.1s
+step 400/900 loss 1.5096 gradnorm 1.73 lr 0.00186 elapsed 107.9s
+step 450/900 loss 1.4226 gradnorm 1.69 lr 0.00160 elapsed 119.8s
+step 500/900 loss 1.1987 gradnorm 2.11 lr 0.00134 elapsed 131.5s
+step 550/900 loss 1.0798 gradnorm 2.22 lr 0.00109 elapsed 146.9s
+step 600/900 loss 0.9124 gradnorm 1.82 lr 0.00085 elapsed 165.9s
+step 650/900 loss 0.8964 gradnorm 1.68 lr 0.00064 elapsed 182.8s
+step 700/900 loss 0.8084 gradnorm 1.75 lr 0.00045 elapsed 199.2s
+step 750/900 loss 0.7839 gradnorm 1.49 lr 0.00030 elapsed 216.1s
+step 800/900 loss 0.8644 gradnorm 1.75 lr 0.00019 elapsed 232.1s
+step 850/900 loss 0.8525 gradnorm 1.63 lr 0.00012 elapsed 249.5s
+step 900/900 loss 0.7931 gradnorm 1.80 lr 0.00010 elapsed 268.1s
+{
+ "cfg": {
+  "vocab": 128,
+  "ctx": 64,
+  "d": 64,
+  "layers": 2,
+  "heads": 4,
+  "ffn": 128
+ },
+ "params": 87680,
+ "steps": 900,
+ "batch": 16,
+ "seed": 42,
+ "final_loss": 0.7931,
+ "weights_bytes": 350752,
+ "weights_int8_bytes": 87832,
+ "train_seconds": 268.1
+}

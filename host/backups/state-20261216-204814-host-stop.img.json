@@ -1,0 +1,8 @@
+{
+  "file": "state-20261216-204814-host-stop.img",
+  "reason": "host-stop",
+  "bytes": 1048576,
+  "sha256": "71ceaafb383b35661151824efd833b7bff09f8d816135dcf8c3f07004b47326f",
+  "iso_sha256": "a9e88c1a29933b3d1f65ac441d943474bb770efd1c8fdd2c7466e0c233b6dc65",
+  "time": "2026-12-16T20:48:14+0000"
+}

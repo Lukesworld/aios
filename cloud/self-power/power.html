@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIOS self-powering loop</title>
+<body style="font-family:system-ui;background:#0b1020;color:#e8ecf8;margin:2rem">
+<h1>AIOS — machine within a machine, powering itself</h1>
+<p>Small local kernel (browser viewport) reaches out: Cloudflare Durable Object holds the
+always-on session, Workers run deterministic shards, Workers AI is the burst brain, and
+Colab — under your Google account, your sign-in, your run — supplies heavy GPU power.
+Weights and checkpoints return into AIOS; every borrow/return is hash-chained in the power ledger.</p>
+<div id="panel"></div>
+<script src="colab-bridge.js"></script>
+<script>AIOSPower.mount(document.getElementById('panel'));</script>
+</body>

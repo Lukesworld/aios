@@ -1,0 +1,89 @@
+{
+ "cfg": {
+  "vocab": 128,
+  "ctx": 256,
+  "d": 192,
+  "layers": 6,
+  "heads": 6,
+  "ffn": 512
+ },
+ "params": 2176640,
+ "steps_done": 200,
+ "batch": 4,
+ "seed": 42,
+ "ema_loss": 2.1562,
+ "log": [
+  {
+   "step": 1,
+   "loss": 4.8666,
+   "ema": 4.8666,
+   "elapsed_s": 4.7
+  },
+  {
+   "step": 13,
+   "loss": 4.2175,
+   "ema": 4.2175,
+   "elapsed_s": 2.5
+  },
+  {
+   "step": 25,
+   "loss": 3.6785,
+   "ema": 3.6785,
+   "elapsed_s": 2.6
+  },
+  {
+   "step": 37,
+   "loss": 3.3391,
+   "ema": 3.3391,
+   "elapsed_s": 3.7
+  },
+  {
+   "step": 50,
+   "loss": 2.6714,
+   "ema": 3.0653,
+   "elapsed_s": 86.2
+  },
+  {
+   "step": 75,
+   "loss": 2.5742,
+   "ema": 2.684,
+   "elapsed_s": 271.8
+  },
+  {
+   "step": 100,
+   "loss": 2.4491,
+   "ema": 2.5324,
+   "elapsed_s": 403.6
+  },
+  {
+   "step": 101,
+   "loss": 2.4872,
+   "ema": 2.4872,
+   "elapsed_s": 3.6
+  },
+  {
+   "step": 125,
+   "loss": 2.2662,
+   "ema": 2.3485,
+   "elapsed_s": 137.9
+  },
+  {
+   "step": 150,
+   "loss": 2.2067,
+   "ema": 2.2329,
+   "elapsed_s": 213.1
+  },
+  {
+   "step": 175,
+   "loss": 2.0989,
+   "ema": 2.1908,
+   "elapsed_s": 311.2
+  },
+  {
+   "step": 200,
+   "loss": 2.0867,
+   "ema": 2.1562,
+   "elapsed_s": 399.9
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+2026-12-16T20:46:26+0000 snapshot state-20261216-204626-host-start.img sha256=30e14955ebf13522
+2026-12-16T20:46:26+0000 guest started pid=11540 boot#1 ram=128MB
+2026-12-16T20:46:30+0000 initial boot ready=True
+2026-12-16T20:46:30+0000 serving http://127.0.0.1:18765 (localhost only)
+2026-12-16T20:46:32+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:46:35+0000 http "POST /command HTTP/1.1" 200 -
+2026-12-16T20:46:35+0000 http "POST /command HTTP/1.1" 200 -
+2026-12-16T20:46:35+0000 http "POST /command HTTP/1.1" 403 -
+2026-12-16T20:46:36+0000 http "GET /ledger HTTP/1.1" 200 -
+2026-12-16T20:46:37+0000 http "POST /command HTTP/1.1" 200 -
+2026-12-16T20:46:37+0000 snapshot state-20261216-204637-api.img sha256=212f54bd68d743a9
+2026-12-16T20:46:37+0000 http "POST /snapshot HTTP/1.1" 200 -
+2026-12-16T20:46:39+0000 restarting guest: api
+2026-12-16T20:46:39+0000 snapshot state-20261216-204639-pre-restart.img sha256=212f54bd68d743a9
+2026-12-16T20:46:45+0000 guest stopped rc=0
+2026-12-16T20:46:46+0000 guest started pid=11608 boot#2 ram=128MB
+2026-12-16T20:46:49+0000 restart ready=True
+2026-12-16T20:46:49+0000 http "POST /command HTTP/1.1" 200 -
+2026-12-16T20:46:50+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:46:50+0000 http "GET /ledger HTTP/1.1" 200 -
+2026-12-16T20:46:52+0000 http "POST /command HTTP/1.1" 200 -
+2026-12-16T20:46:55+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:47:01+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:47:09+0000 guest stopped rc=0
+2026-12-16T20:47:22+0000 snapshot state-20261216-204722-host-start.img sha256=b6434adffcb37b71
+2026-12-16T20:47:22+0000 guest started pid=11890 boot#1 ram=128MB
+2026-12-16T20:47:26+0000 initial boot ready=True
+2026-12-16T20:47:26+0000 serving http://127.0.0.1:18765 (localhost only)
+2026-12-16T20:47:31+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:47:31+0000 http "GET / HTTP/1.1" 200 -
+2026-12-16T20:47:31+0000 http "GET /metrics HTTP/1.1" 200 -
+2026-12-16T20:47:31+0000 http "GET /backups HTTP/1.1" 200 -
+2026-12-16T20:47:32+0000 http "POST /command HTTP/1.1" 200 -
+2026-12-16T20:47:34+0000 guest halted; auto-restart 1/5
+2026-12-16T20:47:34+0000 restarting guest: auto-crash
+2026-12-16T20:47:34+0000 snapshot state-20261216-204734-pre-restart.img sha256=c98932fc6963b13e
+2026-12-16T20:47:44+0000 guest stopped rc=0
+2026-12-16T20:47:45+0000 guest started pid=11941 boot#2 ram=128MB
+2026-12-16T20:47:46+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:47:48+0000 restart ready=True
+2026-12-16T20:47:54+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:47:54+0000 guest exited rc=-9; auto-restart 2/5
+2026-12-16T20:47:54+0000 restarting guest: auto-crash
+2026-12-16T20:47:54+0000 snapshot state-20261216-204754-pre-restart.img sha256=257230fff751de09
+2026-12-16T20:47:54+0000 guest stopped rc=-9
+2026-12-16T20:47:56+0000 guest started pid=11984 boot#3 ram=128MB
+2026-12-16T20:47:59+0000 restart ready=True
+2026-12-16T20:48:10+0000 http "GET /status HTTP/1.1" 200 -
+2026-12-16T20:48:12+0000 http "GET /ledger HTTP/1.1" 200 -
+2026-12-16T20:48:12+0000 http "GET /events HTTP/1.1" 200 -
+2026-12-16T20:48:14+0000 signal 15: shutting down
+2026-12-16T20:48:14+0000 snapshot state-20261216-204814-host-stop.img sha256=71ceaafb383b3566
+2026-12-16T20:48:19+0000 guest stopped rc=0

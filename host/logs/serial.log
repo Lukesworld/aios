@@ -1,0 +1,126 @@
+
+AIOS v1 BOOT exceptionalism edition
+from-scratch x86_64 kernel, long mode, identity paging 4GiB
+session=00000000ba09913e (ephemeral, no baked key)
+disk: ATA state sectors=2048
+state disk: fresh, formatted LedgerFS-lite
+ai-core transformer: loaded int8 weights bytes=87832 params=87680
+net: e1000 MAC 52:54:00:12:34:56 link up
+DHCP offer 10.0.2.15 from 10.0.2.2
+DHCP lease ip=10.0.2.15 mask=255.255.255.0 gw=10.0.2.2 dns=10.0.2.3
+fb addr=0x00000000 GUI desktop 1280x1024 VESA modern windows
+READY
+AIOS> help
+commands: help echo mem progs run <name> ledger [export|add <t>]
+ ai <msg> train [steps] aigen [seed] asm asmfull mkprog save disk
+ ls cat <file> write <file> <text> rm <file> mkdir <dir> theme <0-3> accent <0-3> proxy <ip:port>|off
+ net [status|dhcp|on|off] ping <host> dns <name> http <host[:port]> [path]
+ version ticks clear halt reboot
+programs: terminal browser editor files qpu12 ledger ai settings about vm user
+OK
+AIOS> net status
+net ok=1 enabled=1 mac=52:54:00:12:34:56 ip=10.0.2.15 gw=10.0.2.2 dns=10.0.2.3
+OK
+AIOS> ledger export
+LEDGER seq=0 actor=kernel op=BOOT AIOS v1 prev=0000000000000000.. hash=d2db854c20678458..
+LEDGER seq=1 actor=kernel op=SESSION_START ephemeral prev=d2db854c20678458.. hash=73eacdceb1fe3831..
+LEDGER seq=2 actor=net op=DHCP lease acquired prev=73eacdceb1fe3831.. hash=b6affe9582ff6fa4..
+OK
+AIOS> train 200
+SELF-TRAIN in-OS MLP char LM params=24768 corpus_bytes=16384 weights=fresh steps=200
+TRAIN step=100 loss=4.269
+TRAIN step=200 loss=3.454
+TRAIN DONE total_steps=200 loss_first=4.269 loss_last=3.147
+TRAIN weights persisted to state disk
+OK
+AIOS> halt
+halting
+OK
+
+AIOS v1 BOOT exceptionalism edition
+from-scratch x86_64 kernel, long mode, identity paging 4GiB
+session=00000000b27daa2e (ephemeral, no baked key)
+disk: ATA state sectors=2048
+state disk: boot #2 ledger restored=5 weights=loaded program=none
+ai-core transformer: loaded int8 weights bytes=87832 params=87680
+net: e1000 MAC 52:54:00:12:34:56 link up
+DHCP offer 10.0.2.15 from 10.0.2.2
+DHCP lease ip=10.0.2.15 mask=255.255.255.0 gw=10.0.2.2 dns=10.0.2.3
+fb addr=0x00000000 GUI desktop 1280x1024 VESA modern windows
+READY
+AIOS> ledger export
+LEDGER seq=0 actor=kernel op=BOOT AIOS v1 prev=0000000000000000.. hash=d2db854c20678458..
+LEDGER seq=1 actor=kernel op=SESSION_START ephemeral prev=d2db854c20678458.. hash=73eacdceb1fe3831..
+LEDGER seq=2 actor=net op=DHCP lease acquired prev=73eacdceb1fe3831.. hash=b6affe9582ff6fa4..
+LEDGER seq=3 actor=ai op=SELF-TRAIN run in OS prev=b6affe9582ff6fa4.. hash=497511185a795c9f..
+LEDGER seq=4 actor=shell op=HALT prev=497511185a795c9f.. hash=db91421a79e6bf1e..
+LEDGER seq=5 actor=kernel op=BOOT AIOS v1 prev=db91421a79e6bf1e.. hash=66622211ae721ff0..
+LEDGER seq=6 actor=kernel op=SESSION_START ephemeral prev=66622211ae721ff0.. hash=9da64387aa08260b..
+LEDGER seq=7 actor=net op=DHCP lease acquired prev=9da64387aa08260b.. hash=81502c32034f05ab..
+OK
+AIOS> halt
+halting
+OK
+
+AIOS v1 BOOT exceptionalism edition
+from-scratch x86_64 kernel, long mode, identity paging 4GiB
+session=00000000b57762b7 (ephemeral, no baked key)
+disk: ATA state sectors=2048
+state disk: boot #3 ledger restored=9 weights=loaded program=none
+ai-core transformer: loaded int8 weights bytes=87832 params=87680
+net: e1000 MAC 52:54:00:12:34:56 link up
+DHCP offer 10.0.2.15 from 10.0.2.2
+DHCP lease ip=10.0.2.15 mask=255.255.255.0 gw=10.0.2.2 dns=10.0.2.3
+fb addr=0x00000000 GUI desktop 1280x1024 VESA modern windows
+READY
+AIOS> halt
+halting
+OK
+
+AIOS v1 BOOT exceptionalism edition
+from-scratch x86_64 kernel, long mode, identity paging 4GiB
+session=00000000b3a69e78 (ephemeral, no baked key)
+disk: ATA state sectors=2048
+state disk: boot #4 ledger restored=13 weights=loaded program=none
+ai-core transformer: loaded int8 weights bytes=87832 params=87680
+net: e1000 MAC 52:54:00:12:34:56 link up
+DHCP offer 10.0.2.15 from 10.0.2.2
+DHCP lease ip=10.0.2.15 mask=255.255.255.0 gw=10.0.2.2 dns=10.0.2.3
+fb addr=0x00000000 GUI desktop 1280x1024 VESA modern windows
+READY
+AIOS> 
+AIOS v1 BOOT exceptionalism edition
+from-scratch x86_64 kernel, long mode, identity paging 4GiB
+session=000000008a62d3c4 (ephemeral, no baked key)
+disk: ATA state sectors=2048
+state disk: boot #5 ledger restored=16 weights=loaded program=none
+ai-core transformer: loaded int8 weights bytes=87832 params=87680
+net: e1000 MAC 52:54:00:12:34:56 link up
+DHCP offer 10.0.2.15 from 10.0.2.2
+DHCP lease ip=10.0.2.15 mask=255.255.255.0 gw=10.0.2.2 dns=10.0.2.3
+fb addr=0x00000000 GUI desktop 1280x1024 VESA modern windows
+READY
+AIOS> ledger export
+LEDGER seq=0 actor=kernel op=BOOT AIOS v1 prev=0000000000000000.. hash=d2db854c20678458..
+LEDGER seq=1 actor=kernel op=SESSION_START ephemeral prev=d2db854c20678458.. hash=73eacdceb1fe3831..
+LEDGER seq=2 actor=net op=DHCP lease acquired prev=73eacdceb1fe3831.. hash=b6affe9582ff6fa4..
+LEDGER seq=3 actor=ai op=SELF-TRAIN run in OS prev=b6affe9582ff6fa4.. hash=497511185a795c9f..
+LEDGER seq=4 actor=shell op=HALT prev=497511185a795c9f.. hash=db91421a79e6bf1e..
+LEDGER seq=5 actor=kernel op=BOOT AIOS v1 prev=db91421a79e6bf1e.. hash=66622211ae721ff0..
+LEDGER seq=6 actor=kernel op=SESSION_START ephemeral prev=66622211ae721ff0.. hash=9da64387aa08260b..
+LEDGER seq=7 actor=net op=DHCP lease acquired prev=9da64387aa08260b.. hash=81502c32034f05ab..
+LEDGER seq=8 actor=shell op=HALT prev=81502c32034f05ab.. hash=ab33a884ecbbee82..
+LEDGER seq=9 actor=kernel op=BOOT AIOS v1 prev=ab33a884ecbbee82.. hash=3002d1d21181c973..
+LEDGER seq=10 actor=kernel op=SESSION_START ephemeral prev=3002d1d21181c973.. hash=64586991c6544593..
+LEDGER seq=11 actor=net op=DHCP lease acquired prev=64586991c6544593.. hash=51370300e3f72f3b..
+LEDGER seq=12 actor=shell op=HALT prev=51370300e3f72f3b.. hash=dac8f8354ccc41fa..
+LEDGER seq=13 actor=kernel op=BOOT AIOS v1 prev=dac8f8354ccc41fa.. hash=1273a4e780dbf5b5..
+LEDGER seq=14 actor=kernel op=SESSION_START ephemeral prev=1273a4e780dbf5b5.. hash=783b73a19a4cc21b..
+LEDGER seq=15 actor=net op=DHCP lease acquired prev=783b73a19a4cc21b.. hash=b6ef8abc87d66fff..
+LEDGER seq=16 actor=kernel op=BOOT AIOS v1 prev=b6ef8abc87d66fff.. hash=38ce15a0ba611f30..
+LEDGER seq=17 actor=kernel op=SESSION_START ephemeral prev=38ce15a0ba611f30.. hash=3d0878afdec2d440..
+LEDGER seq=18 actor=net op=DHCP lease acquired prev=3d0878afdec2d440.. hash=e1ebeb9642e69439..
+OK
+AIOS> halt
+halting
+OK

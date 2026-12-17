@@ -1,0 +1,7 @@
+resumed step=36
+corpus_tokens=2614750 cfg={'vocab': 128, 'ctx': 256, 'd': 192, 'layers': 6, 'heads': 6, 'ffn': 512} params=2176640 batch=4
+step 37/900 loss 3.3391 ema 3.3391 T=96 gn 1.20 lr 0.00154 elapsed 4s
+step 50/900 loss 2.6714 ema 3.0653 T=128 gn 0.93 lr 0.00207 elapsed 86s
+step 75/900 loss 2.5742 ema 2.6840 T=192 gn 0.82 lr 0.00246 elapsed 272s
+step 100/900 loss 2.4491 ema 2.5324 T=160 gn 0.74 lr 0.00244 elapsed 404s
+step 125/900 loss 2.3433 ema 2.4660 T=256 gn 0.68 lr 0.00240 elapsed 597s

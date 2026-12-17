@@ -1,0 +1,47 @@
+{
+ "model": {
+  "vocab": 128,
+  "ctx": 64,
+  "d": 64,
+  "layers": 2,
+  "heads": 4,
+  "ffn": 128,
+  "params": 87680
+ },
+ "phases": [
+  {
+   "name": "base",
+   "corpus": "corpus/corpus.txt",
+   "steps": 900,
+   "seed": 42,
+   "lr": 0.003,
+   "loss_start": 4.8516,
+   "loss_end": 0.7931,
+   "seconds": 268.1,
+   "log": "training_stdout.log"
+  },
+  {
+   "name": "finetune",
+   "corpus": "corpus/corpus.txt",
+   "steps": 1400,
+   "seed": 43,
+   "lr": 0.0018,
+   "loss_end": 0.2965,
+   "seconds": 402.9,
+   "log": "training_finetune_stdout.log"
+  },
+  {
+   "name": "qa_focus",
+   "corpus": "corpus/corpus_qa.txt",
+   "steps": 900,
+   "seed": 44,
+   "lr": 0.0012,
+   "loss_end": 0.1685,
+   "seconds": 198.8,
+   "log": "training_qa_stdout.log"
+  }
+ ],
+ "total_steps": 3200,
+ "weights_bytes": 350752,
+ "weights_int8_bytes": 87832
+}

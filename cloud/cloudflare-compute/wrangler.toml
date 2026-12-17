@@ -1,0 +1,27 @@
+name = "aios-edge"
+main = "worker.js"
+compatibility_date = "2026-12-17"
+[assets]
+directory = "./public"
+binding = "ASSETS"
+[[durable_objects.bindings]]
+name = "AIOS_SESSION"
+class_name = "AiosSession"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AiosSession"]
+[ai]
+binding = "AI"
+[[queues.producers]]
+binding = "SHARDS"
+queue = "aios-shards"
+[[queues.consumers]]
+queue = "aios-shards"
+max_batch_size = 10
+[[d1_databases]]
+binding = "DB"
+database_name = "aios"
+database_id = "REPLACE_AFTER_CREATE"
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "aios-blobs"

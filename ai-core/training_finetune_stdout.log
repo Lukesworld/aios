@@ -1,0 +1,50 @@
+corpus_tokens=295960 cfg={'vocab': 128, 'ctx': 64, 'd': 64, 'layers': 2, 'heads': 4, 'ffn': 128}
+init from weights_step900.bin bytes=350752
+params=87680
+step 1/1400 loss 0.7429 gradnorm 1.57 lr 0.00190 elapsed 0.3s
+step 50/1400 loss 0.8708 gradnorm 2.22 lr 0.00189 elapsed 14.8s
+step 100/1400 loss 0.9530 gradnorm 3.49 lr 0.00188 elapsed 30.8s
+step 150/1400 loss 0.8455 gradnorm 2.66 lr 0.00185 elapsed 48.3s
+step 200/1400 loss 0.8471 gradnorm 2.58 lr 0.00181 elapsed 65.2s
+step 250/1400 loss 0.7428 gradnorm 3.23 lr 0.00176 elapsed 79.2s
+step 300/1400 loss 0.8507 gradnorm 3.38 lr 0.00170 elapsed 94.1s
+step 350/1400 loss 0.7045 gradnorm 2.76 lr 0.00164 elapsed 110.4s
+step 400/1400 loss 0.4830 gradnorm 1.73 lr 0.00156 elapsed 127.2s
+step 450/1400 loss 0.5332 gradnorm 2.10 lr 0.00148 elapsed 143.6s
+step 500/1400 loss 0.5266 gradnorm 2.38 lr 0.00139 elapsed 158.7s
+step 550/1400 loss 0.6190 gradnorm 2.99 lr 0.00130 elapsed 173.1s
+step 600/1400 loss 0.5206 gradnorm 2.40 lr 0.00120 elapsed 184.6s
+step 650/1400 loss 0.5008 gradnorm 2.58 lr 0.00110 elapsed 198.3s
+step 700/1400 loss 0.5370 gradnorm 2.51 lr 0.00100 elapsed 212.5s
+step 750/1400 loss 0.5393 gradnorm 2.86 lr 0.00090 elapsed 223.7s
+step 800/1400 loss 0.4276 gradnorm 2.24 lr 0.00080 elapsed 236.8s
+step 850/1400 loss 0.5019 gradnorm 2.62 lr 0.00070 elapsed 248.0s
+step 900/1400 loss 0.3940 gradnorm 2.50 lr 0.00061 elapsed 259.2s
+step 950/1400 loss 0.3356 gradnorm 1.92 lr 0.00052 elapsed 274.5s
+step 1000/1400 loss 0.3482 gradnorm 2.08 lr 0.00044 elapsed 286.4s
+step 1050/1400 loss 0.3539 gradnorm 1.83 lr 0.00036 elapsed 297.9s
+step 1100/1400 loss 0.3741 gradnorm 2.39 lr 0.00030 elapsed 314.1s
+step 1150/1400 loss 0.3408 gradnorm 1.96 lr 0.00024 elapsed 325.7s
+step 1200/1400 loss 0.2753 gradnorm 1.48 lr 0.00019 elapsed 340.9s
+step 1250/1400 loss 0.3031 gradnorm 1.75 lr 0.00015 elapsed 355.9s
+step 1300/1400 loss 0.3021 gradnorm 1.75 lr 0.00012 elapsed 371.9s
+step 1350/1400 loss 0.3407 gradnorm 2.15 lr 0.00011 elapsed 388.1s
+step 1400/1400 loss 0.2965 gradnorm 1.62 lr 0.00010 elapsed 402.8s
+{
+ "cfg": {
+  "vocab": 128,
+  "ctx": 64,
+  "d": 64,
+  "layers": 2,
+  "heads": 4,
+  "ffn": 128
+ },
+ "params": 87680,
+ "steps": 1400,
+ "batch": 16,
+ "seed": 43,
+ "final_loss": 0.2965,
+ "weights_bytes": 350752,
+ "weights_int8_bytes": 87832,
+ "train_seconds": 402.9
+}

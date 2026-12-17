@@ -1,0 +1,34 @@
+{
+ "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXTT8c8qd8x/feaYk6OnjgEXq5QoorYF945N5icBIoJA=\n-----END PUBLIC KEY-----\n",
+ "packages": [
+  {
+   "name": "aios-terminal",
+   "version": "1.0.0",
+   "file": "aios-terminal-1.0.0.js",
+   "sha256": "dd6775deef17b03ec971e4a2cf8235e53e42a09126db89d12d9fd415bdedee9d",
+   "signature": "UyNVLltG95U04B19gkApxrp62jzMVnfyJNxYxl2ZC5/24NBgA6LkWxkkqWplEbTD8+oU2PG89/BPyaObzU14Bw=="
+  },
+  {
+   "name": "ai-core-trainer",
+   "version": "1.0.0",
+   "file": "ai-core-trainer-1.0.0.py",
+   "sha256": "e258b484337f6481421fc151cd1fee2bebe8fb52eb0e7f15ff2d2c4718c02c24",
+   "signature": "kF/rgeorbKj4wx6uvXG++rsBRWJMPwV4GosfI/4vHQwFkne5hqIHtpL37iV9soYb0Gvg2kKOVGJ1tYbWoXoACw=="
+  },
+  {
+   "name": "power-docs",
+   "version": "1.0.0",
+   "file": "power-docs-1.0.0.txt",
+   "sha256": "f0242908148599cb443e74dca77cb2d266bebecdc4dd455fd4a972c39f28525b",
+   "signature": "glTCZxID4nWLWuYP/Cwl6JzHTAUR19PgKD2PejRqCucwYeOGBZArxUd8b44hruvtANUyDhuElNU8CTt67XqSCA=="
+  },
+  {
+   "name": "power-docs",
+   "version": "2.0.0",
+   "file": "power-docs-2.0.0.txt",
+   "sha256": "56190704a30df6e773772edf24e37af52c63cad78b130ceb9f22bafb7f358a42",
+   "signature": "l49uokDKO34lfWk0ta7ECGjwPRSUKytFKw7ez47zZ1x86aPz9UDqnmnklyVpqtlwoIJqWtv2GwJeK03DvfPNAg=="
+  }
+ ],
+ "note": "Ed25519 signed seed registry; ephemeral signing key discarded. Future releases need Ben-held signing key. Data only, never executed."
+}

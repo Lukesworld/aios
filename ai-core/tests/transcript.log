@@ -1,0 +1,80 @@
+== undefined symbols (freestanding, expect none) ==
+== gradcheck ==
+gradcheck worst_rel=1.35e-04 PASS
+== REPL weights.bin (seed 42 temp 0 greedy via /temp 0) ==
+ai-core ready: params=87680 vocab=128 ctx=64 layers=2 (tiny model, honest limits)
+ask a question, or /explain /cmd <goal> /ledger <lines> /seed n /temp x /quit
+ai> temp=0.00
+OK
+ai> the ledger is an append-only hash-chained log. every entry hashes the previous entry, so tampering breaks the chain.
+OK
+ai> qpu12 is a twelve qubit state vector simulator. it runs a grover search over sixteen candidates and logs the result to the ledger.
+OK
+ai> type run followed by the program name, for example run qpu12. type progs to list programs.
+OK
+ai> aios: a new operating system built from scratch.
+boots from an iso, gui desktop for ben, serial channel for the ai.
+programs run isolated in ring three; every state change is
+appended to a hash-chained ledger on the state disk.
+i am its tiny built-in ai: trained from scratch on os docs,
+shell help, ledger format and qpu12. limits are real.
+OK
+ai> try: mem  (memory report)
+OK
+ai> try: run qpu12  (grover search demo, logs to ledger)
+OK
+ai> ledger summary: 4 entries, boot=1 grover=1 program=1 seal/halt=1
+chain validity needs the kernel verifier; i only count and classify.
+OK
+ai> exit=0
+== REPL weights_int8.bin (seed 42 temp 0 greedy via /temp 0) ==
+ai-core ready: params=87680 vocab=128 ctx=64 layers=2 (tiny model, honest limits)
+ask a question, or /explain /cmd <goal> /ledger <lines> /seed n /temp x /quit
+ai> temp=0.00
+OK
+ai> the ledger is an append-only hash-chained log. eversion en, then serial, shell, memory, gui, programs, ledger persistence, then polish.
+OK
+ai> qpu12 is a twelve qubit state vector simulator. it runs a grover search over sixteen candidates and logs the result to the ledger.
+OK
+ai> type run followed by the program name, for example run qpu12. type progs to list programs.
+OK
+ai> aios: a new operating system built from scratch.
+boots from an iso, gui desktop for ben, serial channel for the ai.
+programs run isolated in ring three; every state change is
+appended to a hash-chained ledger on the state disk.
+i am its tiny built-in ai: trained from scratch on os docs,
+shell help, ledger format and qpu12. limits are real.
+OK
+ai> try: mem  (memory report)
+OK
+ai> try: run qpu12  (grover search demo, logs to ledger)
+OK
+ai> ledger summary: 4 entries, boot=1 grover=1 program=1 seal/halt=1
+chain validity needs the kernel verifier; i only count and classify.
+OK
+ai> exit=0
+== sampled seed 7 temp 0.7 (twice, must match) ==
+deterministic: identical
+ai-core ready: params=87680 vocab=128 ctx=64 layers=2 (tiny model, honest limits)
+ask a question, or /explain /cmd <goal> /ledger <lines> /seed n /temp x /quit
+ai> seed=7
+OK
+ai> temp=0.70
+OK
+ai> the gui is the graphical desktop for ben. click an icon to run a program, read output in the window.
+OK
+ai> == bench ==
+bench bytes=200 seconds=0.819 bytes_per_sec=244.1
+sample: the ledger is an append-only hash-chained log. every entry hashes the previous entry, so tampering breaks the chain.
+Q: how do i see the ledger?
+A: type ledger in the shell. use ledger export to prin
+bench bytes=200 seconds=0.824 bytes_per_sec=242.7
+sample: the ledger is an append-only hash-chained log. eversion en, then serial, shell, memory, gui, programs, ledger persistence, then polish.
+Q: how do i make it modern?
+A: clean gui, fast boot, structured
+f98412a94016ed322d1b53fd5f6f37ba3edd076ded7c600e4a1da6a513f119b4  weights.bin
+8595dd8f94e4d333b3941b1614872b21c4a259d45e337fe44dd6137835528cc0  weights_int8.bin
+f2ea5d67bb287d66569d340a31e94207a0158be9d54c693da07187e34708dc44  corpus/corpus.txt
+-rwxrwx--- 1 root nogroup  25968 Dec 16 20:36 ai_repl
+-rw-rw---- 1 root nogroup 350752 Dec 16 20:35 weights.bin
+-rw-rw---- 1 root nogroup  87832 Dec 16 20:35 weights_int8.bin

@@ -1,0 +1,11 @@
+resumed step=100
+corpus_tokens=453423 cfg={'vocab': 128, 'ctx': 256, 'd': 192, 'layers': 6, 'heads': 6, 'ffn': 512} params=2176640 batch=4
+qa_align starts=1517
+step 101/500 loss 2.4872 ema 2.4872 T=96 gn 1.63 lr 0.00275 elapsed 4s
+step 125/500 loss 2.2662 ema 2.3485 T=128 gn 1.05 lr 0.00263 elapsed 138s
+step 150/500 loss 2.2067 ema 2.2329 T=96 gn 1.07 lr 0.00247 elapsed 213s
+step 175/500 loss 2.0989 ema 2.1908 T=128 gn 0.85 lr 0.00230 elapsed 311s
+step 200/500 loss 2.0867 ema 2.1562 T=128 gn 0.90 lr 0.00212 elapsed 400s
+step 225/500 loss 2.1905 ema 2.0985 T=128 gn 0.94 lr 0.00192 elapsed 507s
+step 250/500 loss 2.1139 ema 2.0883 T=128 gn 1.33 lr 0.00172 elapsed 588s
+step 275/500 loss 1.9526 ema 2.0192 T=128 gn 0.87 lr 0.00153 elapsed 694s

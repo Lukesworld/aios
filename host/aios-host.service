@@ -1,0 +1,20 @@
+# AIOS self-running host — OPTIONAL systemd unit.
+# NOT installed or enabled. Do not install/enable without Ben's explicit yes.
+# If approved: copy to ~/.config/systemd/user/aios-host.service, adjust
+# paths, then: systemctl --user daemon-reload && systemctl --user enable --now aios-host
+[Unit]
+Description=AIOS self-running QEMU host (localhost API on 127.0.0.1:18765)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/workspace/ai-os/host
+ExecStart=/usr/bin/python3 %h/workspace/ai-os/host/aios-host.py serve --port 18765 --ram 160 --max-restarts 5
+Restart=on-failure
+RestartSec=5
+# Resource caps: guest is 160MB TCG; keep the host itself frugal.
+MemoryMax=512M
+CPUQuota=150%
+
+[Install]
+WantedBy=default.target
