@@ -1,0 +1,107 @@
+{
+  "version": "aios-v20",
+  "note": "Base64 parts of exact VM/site binaries; restore with tools/restore_binaries.py. Large external models (SmolLM2/Qwen/709M) referenced by manifest/hash, not embedded.",
+  "files": [
+    {
+      "path": "site/guest.img",
+      "size": 506336,
+      "sha256": "fa41b4d2c940508c661e3f7afe014d7af70b0c263c2380d2f7d80cb5d6984ddd",
+      "b64_parts": [
+        "binaries/site/guest.img.b64.part01",
+        "binaries/site/guest.img.b64.part02"
+      ]
+    },
+    {
+      "path": "site/state.img",
+      "size": 4194304,
+      "sha256": "3b4210ec8c5dc3ca9986886dbdcdc10c6221de459b9f4cbbdb257db1a890a410",
+      "b64_parts": [
+        "binaries/site/state.img.b64.part01",
+        "binaries/site/state.img.b64.part02",
+        "binaries/site/state.img.b64.part03",
+        "binaries/site/state.img.b64.part04",
+        "binaries/site/state.img.b64.part05",
+        "binaries/site/state.img.b64.part06",
+        "binaries/site/state.img.b64.part07",
+        "binaries/site/state.img.b64.part08",
+        "binaries/site/state.img.b64.part09",
+        "binaries/site/state.img.b64.part10"
+      ]
+    },
+    {
+      "path": "site/vcomputer.wasm",
+      "size": 134071,
+      "sha256": "792296b0212fcb882ce97141cfddced17ef950f77eada73b424a60039acbd907",
+      "b64_parts": [
+        "binaries/site/vcomputer.wasm.b64.part01"
+      ]
+    },
+    {
+      "path": "site/snapshot.bin.gz",
+      "size": 739913,
+      "sha256": "455093568a9284a9a9221fc518279c910ff00c596f69763112e54d323fde8a50",
+      "b64_parts": [
+        "binaries/site/snapshot.bin.gz.b64.part01",
+        "binaries/site/snapshot.bin.gz.b64.part02"
+      ]
+    },
+    {
+      "path": "site/icon-192.png",
+      "size": 870,
+      "sha256": "83c5d9a6cd3e8d8e2de874f1ee287d6516de1edfb6ba0a053d77d8923acb9792",
+      "b64_parts": [
+        "binaries/site/icon-192.png.b64.part01"
+      ]
+    },
+    {
+      "path": "site/icon-512.png",
+      "size": 5901,
+      "sha256": "a6cebf0722b2b0f6b733c779d0dcd87d758c48e4e1eb5a4126972ed3da5a966d",
+      "b64_parts": [
+        "binaries/site/icon-512.png.b64.part01"
+      ]
+    },
+    {
+      "path": "site/fb-ready.webp",
+      "size": 26142,
+      "sha256": "14216104f0b93d34d5bcc64aac0811a179bfd6b2850de17294bf65b45d6c2560",
+      "b64_parts": [
+        "binaries/site/fb-ready.webp.b64.part01"
+      ]
+    },
+    {
+      "path": "ai-core/weights_int8.bin",
+      "size": 87832,
+      "sha256": "8595dd8f94e4d333b3941b1614872b21c4a259d45e337fe44dd6137835528cc0",
+      "b64_parts": [
+        "binaries/ai-core/weights_int8.bin.b64.part01"
+      ]
+    },
+    {
+      "path": "ai-core-v2/weights_int8.bin",
+      "size": 2176984,
+      "sha256": "87c2cd2e29d60dbe386cc918e2507077ad2b7e577b37dffcd699adfa1ca85b04",
+      "b64_parts": [
+        "binaries/ai-core-v2/weights_int8.bin.b64.part01",
+        "binaries/ai-core-v2/weights_int8.bin.b64.part02",
+        "binaries/ai-core-v2/weights_int8.bin.b64.part03",
+        "binaries/ai-core-v2/weights_int8.bin.b64.part04",
+        "binaries/ai-core-v2/weights_int8.bin.b64.part05"
+      ]
+    },
+    {
+      "path": "build/aios-v2.iso",
+      "size": 2734080,
+      "sha256": "0d6df033f6ea46558a4b3c7e81bedd511e77380568ce7d5be2879a8e19cab121",
+      "b64_parts": [
+        "binaries/build/aios-v2.iso.b64.part01",
+        "binaries/build/aios-v2.iso.b64.part02",
+        "binaries/build/aios-v2.iso.b64.part03",
+        "binaries/build/aios-v2.iso.b64.part04",
+        "binaries/build/aios-v2.iso.b64.part05",
+        "binaries/build/aios-v2.iso.b64.part06",
+        "binaries/build/aios-v2.iso.b64.part07"
+      ]
+    }
+  ]
+}

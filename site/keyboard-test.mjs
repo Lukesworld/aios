@@ -15,5 +15,5 @@ for(const s of ['Guest keyboard','guestKeyboard','CHAR_SC','keyboard:guestKeyboa
   assert(html.includes(s),'domain bridge missing '+s);
 const stub=fs.readFileSync(new URL('./aios-keyboard.js',import.meta.url),'utf8');
 assert(stub.includes('Retired domain overlay')&&stub.includes('guest-floating'));
-assert(fs.readFileSync(new URL('./sw.js',import.meta.url),'utf8').includes('aios-v17'));
+assert(fs.readFileSync(new URL('./sw.js',import.meta.url),'utf8').includes('aios-v20'));
 console.log('KEYBOARD TESTS PASS guest-window/drag/resize/focus-queue/domain-bridge-only');

@@ -29,7 +29,7 @@ export default { async fetch(req, env) {
     const v = await getAsset(env, key);
     if (!v) return null;
     const range = req.headers.get('range');
-    const etag = '"v17-' + v.length + '-' + key + '"';
+    const etag = '"v18-' + v.length + '-' + key + '"';
     if (req.headers.get('if-none-match') === etag)
       return new Response(null, { status: 304, headers: { ...sec, ETag: etag } });
     if (range) {
@@ -51,8 +51,8 @@ export default { async fetch(req, env) {
     if (r) return r;
   }
   if (u.pathname === '/api/power' || u.pathname === '/api/health') {
-    return new Response(JSON.stringify({ ok: true, aios: 'full', keyboard: 'guest-inside-framebuffer', build: 'v17',
-      floatingAI: false, terminal: 'audit/admin',
+    return new Response(JSON.stringify({ ok: true, aios: 'full', keyboard: 'guest-inside-framebuffer', build: 'v18',
+      floatingAI: false, terminal: 'audit/admin', llm:{model:'HuggingFaceTB/SmolLM2-135M-Instruct',params:'135M',license:'Apache-2.0',tier:'host/WASM brain beside 64MiB guest, lazy download ~112-137MB cached',command:'llm install | llm ask <prompt>',revision:'12fd25f77366fa6b3b4b768ec3050bf629380bac',onnx_q4f16_sha256:'9358cd4ce037c304621f8c194a525607ae7c5ea73239fcae4c21bd02f2e34ff7'},
       architecture: 'renderer-on-domain, everything-else-Colab, terminal loop',
       renderer: 'domain: canvas/WebGPU/vGPU2 display, input, terminal, keyboard, PWA cache, local state, verify/stage',
       compute: { cloudflare: 'edge delivery + Workers shards/AI burst (128MB isolate hard cap)',

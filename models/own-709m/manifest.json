@@ -1,0 +1,28 @@
+{
+ "architecture": "byte transformer vocab256 embed2048 layers14 heads16 SwiGLU5504 seq512 tied RoPE RMSNorm",
+ "elapsed_minutes": 141.61059137980143,
+ "embed_route": "host package own-weights-709m/ (weights_int8.bin + own_infer.py + manifest + progress.json); terminal own status reports sha/state; NOT in 64MiB guest, NOT in Cloudflare deploy",
+ "generation": "PROVEN host CPU 2026-12-18: prompt 'The capital of France is' temp0.8 -> 'tuating of hered ded antoninatiantis fod tonist ' (48 bytes, 95.7s incl prompt); English-like, undertrained, not factual. own_infer.py mmap AIC3 parser exact-fit parsed_end=filesize=709599656.",
+ "loss": 1.3957715034484863,
+ "model": "aios-own-708.9m",
+ "params": 708896768,
+ "progress_json": {
+  "bytes": 80,
+  "downloaded": "progress.json beside this manifest (CLI added retrieved_at wrapper)",
+  "md5_drive": "32958ba4fd81dde8a95789d1e4e601b0",
+  "modified_awst": "2026-12-18T06:04:14+08:00"
+ },
+ "step": 700,
+ "tier": "host tier beside 64MiB guest; NOT in-guest (676.7MiB >> 64MiB), NOT in Cloudflare deploy (asset/KV limits)",
+ "tokens_trained": 11468800,
+ "weights_int8": {
+  "bytes": 709599656,
+  "drive_folder": "aios-ckpt-750m-v1",
+  "md5_drive": "2b3dc24ce50d87b4de3c64437931edd7",
+  "mib": 676.7,
+  "modified_awst": "2026-12-18T06:05:01+08:00",
+  "name": "weights_int8.bin",
+  "sha256": "5afa7c9241be6ba39c6dc5fb5f7d11be57ebfaba46f0dc33b0530d6d9370ef4e",
+  "state": "downloaded 2026-12-18 10:27 AWST, md5 matches Drive 2b3dc24ce50d87b4de3c64437931edd7, host-packaged beside guest"
+ }
+}

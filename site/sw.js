@@ -1,6 +1,9 @@
 // AIOS Service Worker: offline cache for demo assets.
-const CACHE='aios-v17';
-const ASSETS=['/?v=17','/vcomputer.js?v=17','/vcomputer-wasm.js?v=17','/vcomputer.wasm?v=17','/snapshot.js?v=17','/fb-ready.webp','/guest.img?v=17','/state.img?v=17','/aios-terminal.js?v=17','/vgpu2.js?v=17','/manifest.webmanifest','/icon-192.png','/icon-512.png'];
+const CACHE='aios-v20';
+// state.img (4 MiB seed) deliberately NOT precached: index.html fetches it
+// only when no saved state exists, and the fetch handler runtime-caches
+// .img on that fetch. Precaching cost 83% of install bytes per SW update.
+const ASSETS=['/?v=20','/vcomputer.js?v=20','/vcomputer-wasm.js?v=20','/vcomputer.wasm?v=20','/snapshot.js?v=20','/fb-ready.webp','/guest.img?v=20','/aios-terminal.js?v=20','/vgpu2.js?v=20','/manifest.webmanifest','/icon-192.png','/icon-512.png'];
 // Cache per-asset, not addAll: one missing optional asset (e.g. /img/* in the
 // localhost PWA bundle) must not reject the whole install and kill offline.
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>Promise.allSettled(ASSETS.map(a=>c.add(a)))).then(()=>self.skipWaiting()))});

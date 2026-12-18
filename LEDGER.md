@@ -42,3 +42,8 @@ HTTP server serve /status /ledger live via hostfwd (net.c TCP server),
 scheduler+capability syscalls (ps), ELF64 loader W^X (elf; Ring3 iretq
 UNVERIFIED), Snake/Calc/Paint/Synth windows, statevector Grover qpu20
 in-OS cap 16q (20q host-proven). Verify: tools/verify_v2.py QEMU.
+AI core v2 (2,176,640 params) whole weights on ISO: AIWEIGHTS file in
+ISO9660, kernel ATAPI+ISO9660 loader at boot (El Torito load caps big
+boot images, so not in boot image). Boot log: ai weights loaded from
+ISO file bytes=2176984, params=2176640. Answer ~13s QEMU TCG, greedy,
+undertrained at embed time (garble) - rebuild re-embeds latest weights.
