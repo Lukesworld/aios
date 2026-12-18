@@ -111,24 +111,19 @@ static float train_step(const u8*corpus,int clen){
  float hid[THID],logits[TOUT],probs[TOUT];
  for(int h=0;h<THID;h++)
   hid[h]=ktanhf(b1[h]+W1[a*THID+h]+W1[(128+b)*THID+h]);
- /* Loop order only (17 Dec power pass): W2 rows contiguous instead of
-    strided W2[h*TOUT+o]. Weight layout/persistence unchanged, per-output
-    and per-hidden summation order unchanged, so training trajectory is
-    bit-identical (host-proven, 20000 steps) at ~1.66x steps/sec (-O2). */
- for(int o=0;o<TOUT;o++)logits[o]=b2[o];
- for(int h=0;h<THID;h++){float s=hid[h];float*row=W2+h*TOUT;
-  for(int o=0;o<TOUT;o++)logits[o]+=s*row[o];}
  float mx=-1e30f;
- for(int o=0;o<TOUT;o++)if(logits[o]>mx)mx=logits[o];
+ for(int o=0;o<TOUT;o++){float s=b2[o];
+  for(int h=0;h<THID;h++)s+=hid[h]*W2[h*TOUT+o];
+  logits[o]=s;if(s>mx)mx=s;}
  float sum=0;for(int o=0;o<TOUT;o++){probs[o]=kexpf(logits[o]-mx);sum+=probs[o];}
  for(int o=0;o<TOUT;o++)probs[o]/=sum;
  float loss=-klogf(probs[y]+1e-9f);
  float lr=0.08f;
- float dlog[TOUT];
- for(int o=0;o<TOUT;o++){dlog[o]=probs[o]-(o==y?1.0f:0.0f);b2[o]-=lr*dlog[o];}
- for(int h=0;h<THID;h++){float*row=W2+h*TOUT;float dh=0;
-  for(int o=0;o<TOUT;o++){dh+=dlog[o]*row[o];row[o]-=lr*dlog[o]*hid[h];}
-  float d=dh*(1-hid[h]*hid[h]);
+ float dhid[THID];for(int h=0;h<THID;h++)dhid[h]=0;
+ for(int o=0;o<TOUT;o++){float d=probs[o]-(o==y?1.0f:0.0f);
+  b2[o]-=lr*d;
+  for(int h=0;h<THID;h++){dhid[h]+=d*W2[h*TOUT+o];W2[h*TOUT+o]-=lr*d*hid[h];}}
+ for(int h=0;h<THID;h++){float d=dhid[h]*(1-hid[h]*hid[h]);
   b1[h]-=lr*d;W1[a*THID+h]-=lr*d;W1[(128+b)*THID+h]-=lr*d;}
  return loss;}
 void ai_train(int steps){
@@ -181,10 +176,9 @@ void ai_gen(const char*seed){
  for(int g=0;g<110&&n<180;g++){
   float hid[THID],logits[TOUT];float mx=-1e30f;
   for(int h=0;h<THID;h++)hid[h]=ktanhf(b1[h]+W1[a*THID+h]+W1[(128+b)*THID+h]);
-  for(int o=0;o<TOUT;o++)logits[o]=b2[o];
-  for(int h=0;h<THID;h++){float s=hid[h];float*row=W2+h*TOUT;
-   for(int o=0;o<TOUT;o++)logits[o]+=s*row[o];}
-  for(int o=0;o<TOUT;o++)if(logits[o]>mx)mx=logits[o];
+  for(int o=0;o<TOUT;o++){float s=b2[o];
+   for(int h=0;h<THID;h++)s+=hid[h]*W2[h*TOUT+o];
+   logits[o]=s;if(s>mx)mx=s;}
   float sum=0,probs[TOUT];
   for(int o=0;o<TOUT;o++){probs[o]=kexpf((logits[o]-mx)/0.8f);sum+=probs[o];}
   float r=(xr()%10000)/10000.0f*sum;int pick=32;float acc=0;
