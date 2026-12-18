@@ -1,24 +1,54 @@
 {
  "assets": {
   "/aios-terminal.js": {
-   "bytes": 37626,
-   "sha256": "6c7dc1a90682984ffcd7bf10740d7f5522b76a5571e237071982296b5947fe01",
-   "url": "/aios-terminal.js?h=6c7dc1a90682984f"
+   "bytes": 42899,
+   "sha256": "0d1290c45ee40f699d2f6217b499233cca832932629bbd974e59f242fdfb25bf",
+   "url": "/aios-terminal.js?h=0d1290c45ee40f69"
+  },
+  "/fb-ready.webp": {
+   "bytes": 26142,
+   "sha256": "14216104f0b93d34d5bcc64aac0811a179bfd6b2850de17294bf65b45d6c2560",
+   "url": "/fb-ready.webp?h=14216104f0b93d34"
+  },
+  "/guest.img": {
+   "bytes": 506752,
+   "sha256": "018fe6b27082dd86dff7359eb53a18cb385e7f8a2a604d2da29635028ce3dbf0",
+   "url": "/guest.img?h=018fe6b27082dd86"
+  },
+  "/icon-192.png": {
+   "bytes": 870,
+   "sha256": "83c5d9a6cd3e8d8e2de874f1ee287d6516de1edfb6ba0a053d77d8923acb9792",
+   "url": "/icon-192.png?h=83c5d9a6cd3e8d8e"
+  },
+  "/icon-512.png": {
+   "bytes": 5901,
+   "sha256": "a6cebf0722b2b0f6b733c779d0dcd87d758c48e4e1eb5a4126972ed3da5a966d",
+   "url": "/icon-512.png?h=a6cebf0722b2b0f6"
   },
   "/index.html": {
-   "bytes": 38839,
-   "sha256": "e006ede2e5e96ec02b455054156a11323a6907a08f24251b54a800e40f369ed5",
-   "url": "/index.html?h=e006ede2e5e96ec0"
+   "bytes": 40289,
+   "sha256": "d7b20297748ea8bd7d195d4a1e67cfb245f581ddd3ead95591efa84d54aa681a",
+   "url": "/index.html?h=d7b20297748ea8bd"
   },
   "/manifest.webmanifest": {
    "bytes": 525,
    "sha256": "bde960c635de1f668b78669d6c2986399a4e04e92864c2413f980d84952e210d",
    "url": "/manifest.webmanifest?h=bde960c635de1f66"
   },
+  "/snapshot.bin.gz": {
+   "bytes": 739913,
+   "sha256": "455093568a9284a9a9221fc518279c910ff00c596f69763112e54d323fde8a50",
+   "url": "/snapshot.bin.gz?h=455093568a9284a9"
+  },
   "/snapshot.js": {
    "bytes": 6474,
    "sha256": "d7afaa1e43eb078008dcf1c6f4114e768afe25127d29704d4f68fab4234f2199",
    "url": "/snapshot.js?h=d7afaa1e43eb0780"
+  },
+  "/state.img": {
+   "bytes": 4194304,
+   "sha256": "3b4210ec8c5dc3ca9986886dbdcdc10c6221de459b9f4cbbdb257db1a890a410",
+   "url": "/state.img?h=3b4210ec8c5dc3ca"
   },
   "/sw.js": {
    "bytes": 2156,
@@ -34,6 +64,11 @@
    "bytes": 73657,
    "sha256": "e20f41a2eae107a7e78555ca5965ba21887e577c3150bf05e54987e1ba1149ea",
    "url": "/vcomputer.js?h=e20f41a2eae107a7"
+  },
+  "/vcomputer.wasm": {
+   "bytes": 136574,
+   "sha256": "de1207949a1498048948945d4845bf17c0204a5e2e63055db8c86678e659616a",
+   "url": "/vcomputer.wasm?h=de1207949a149804"
   },
   "/vgpu2.js": {
    "bytes": 1940,

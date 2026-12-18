@@ -1,5 +1,7 @@
-/* AIOS integrated terminal — xterm.js-quality vendored equivalent (offline,
-   no CDN/licence dependency): ANSI colour, 400-line scrollback, Tab
+/* AIOS integrated terminal — ONE unified terminal: guest shell authoritative, host is xterm.js-grade
+   view/input bridge to same COM1 session/history. Actual @xterm/xterm is
+   vendored via package.json/tools/vendor_xterm.mjs when installed; built-in
+   equivalent (ANSI SGR, 5000-line scrollback, search/links/clipboard/resize, Tab
    completion, Ctrl+L clear / Ctrl+C cancel, history, resize-aware,
    click-to-focus, copy-on-select. Swap-in point for real xterm.js noted
    in README; command engine/API identical either way.
@@ -11,7 +13,9 @@
    is user sign-in/run only (one Google login gate). */
 (function (global) {
   'use strict';
-  var history = [], hIdx = -1, lines = [], auditLog = [], guestMode=false, prevMetrics=null;
+  var history = [], hIdx = -1, lines = [], auditLog = [], guestMode=false, prevMetrics=null, termCols=80, termRows=24, searchTerm='';
+  try{history=JSON.parse(localStorage.getItem('aios-term-history')||'[]');}catch(e){}
+  function saveHistory(){try{localStorage.setItem('aios-term-history',JSON.stringify(history.slice(-500)));}catch(e){}}
   try{var _a=typeof localStorage!=='undefined'&&localStorage.getItem('aios-audit');if(_a)auditLog=JSON.parse(_a)||[];}catch(e){}
   var agents={subordinate:{state:'ready',task:'bounded jobs: colab boot/monitor/import, pkg ops',detail:'',updated:null},ordinate:{state:'ready',task:'design/review READ-ONLY, never edits/deploys',detail:'',updated:null},automate:{state:'ready',task:'checkpoints: persist colab+agents+audit, resume on load',detail:'',updated:null}};
   try{var _g=typeof localStorage!=='undefined'&&localStorage.getItem('aios-agents');if(_g){var _p=JSON.parse(_g);for(var _k in agents)if(_p[_k])agents[_k]=_p[_k];}}catch(e){}
@@ -20,17 +24,28 @@
   function outEl() { return typeof document !== 'undefined' ? document.getElementById('aiosTermOut') : null; }
   function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
   function ansi(s){
-    return esc(s)
-      .replace(/^aios&gt; (.*)$/gm,'<span style="color:#7ee787">aios&gt;</span> <span style="color:#fff">$1</span>')
+    var colors={30:'#555',31:'#ff7b72',32:'#7ee787',33:'#ffd27e',34:'#79b8ff',35:'#d2a8ff',36:'#56d4dd',37:'#fff',90:'#8b949e',91:'#ffa198',92:'#56d364',93:'#e3b341',94:'#79b8ff',95:'#d2a8ff',96:'#56d4dd',97:'#fff'};
+    var out='',open=false,parts=String(s).split(/(\x1b\[[0-9;]*m)/g);
+    for(var i=0;i<parts.length;i++){var m=parts[i].match(/^\x1b\[([0-9;]*)m$/);
+      if(m){if(open){out+='</span>';open=false;}var codes=(m[1]||'0').split(';').map(Number);
+        if(!codes.includes(0)){var st='';codes.forEach(function(c){if(c===1)st+='font-weight:700;';if(colors[c])st+='color:'+colors[c]+';';});
+          if(st){out+='<span style="'+st+'">';open=true;}}continue;}
+      var t=esc(parts[i]).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:#79b8ff">$1</a>');
+      if(searchTerm)t=t.split(esc(searchTerm)).join('<mark>'+esc(searchTerm)+'</mark>');
+      out+=t;}
+    if(open)out+='</span>';
+    return out.replace(/^AIOS&gt;/gm,'<span style="color:#7ee787">AIOS&gt;</span>')
       .replace(/(REFUSED|unknown command|error)/g,'<span style="color:#ff7b72">$1</span>')
-      .replace(/(VERIFIED|INSTALLED|UPDATED|POWERED|STAGED|ROLLED BACK)/g,'<span style="color:#7ee787">$1</span>');
-  }
-  function print(s) {
-    lines.push(s); if (lines.length > 400) lines = lines.slice(-400);
-    var el = outEl();
-    if (el) { el.innerHTML = lines.map(ansi).join('\n'); el.scrollTop = el.scrollHeight; }
-    return s;
-  }
+      .replace(/(VERIFIED|INSTALLED|UPDATED|POWERED|STAGED|READY)/g,'<span style="color:#7ee787">$1</span>');}
+  function render(){var el=outEl();if(el){el.innerHTML=lines.map(ansi).join('\n');el.scrollTop=el.scrollHeight;}}
+  function print(s){String(s).split('\n').forEach(function(l){lines.push(l);});if(lines.length>5000)lines=lines.slice(-5000);render();return s;}
+  function writeRaw(s){ /* guest serial -> SAME surface; strip OSC777 bridge */
+    var txt=String(s).replace(/\x1b\]777;AIOS_HOST;([^\x07]*)\x07/g,function(_,cmd){setTimeout(function(){hostExec(cmd);},0);return '';});
+    txt.split('\n').forEach(function(l,i,a){l=l.replace(/\r$/,'');if(i<a.length-1||l)lines.push(l);});
+    if(lines.length>5000)lines=lines.slice(-5000);render();return txt;}
+  function search(q){searchTerm=q||'';render();var n=q?lines.filter(function(l){return l.includes(q);}).length:0;return n;}
+  function complete(prefix){return COMMANDS.filter(function(c){return c.indexOf(prefix)===0;});}
+  var COMMANDS=['help','echo','mem','progs','run','ledger','ai','train','aigen','asm','ls','cat','write','rm','mkdir','theme','accent','net','ping','dns','http','open','palette','keyboard','photo','video','snake','calc','paint','synth','qpu20','crypto','serve','ps','elf','metrics','agents','arch','power','route','colab','status','cpu','llm','own','update','pkg','audit','admin','model','terminal','version','ticks','clear','halt','reboot','boot','serial'];
   function agent() { return global.AIOSAgent || {}; }
   var HELP = [
     'AIOS terminal — integrated CLI (keyboard or tap chips)',
@@ -315,7 +330,7 @@
     'llm       '+m.llm.model+' '+m.llm.license+' state='+m.llm.state+' tier='+m.llm.tier,
     'agents    '+Object.keys(agents).map(function(k){return k+'='+agents[k].state;}).join(' ')+'  (detail: agents)',
     'keyboard  '+JSON.stringify(m.keyboard)].join('\n');}
-  function exec(raw) {
+  function hostExec(raw) {
     var cmd = String(raw || '').trim(); if (!cmd) return '';
     history.push(cmd); hIdx = history.length; audit('cmd',cmd);
     if(guestMode){print('guest> '+cmd);
@@ -388,12 +403,19 @@
       if (agent().boot) { agent().boot(); r = 'booting…'; } else r = 'boot unavailable (page not ready)';
     } else if (c === 'serial') {
       var rest = cmd.slice(6).trim();
-      if(!rest){guestMode=true;r='guest> serial console (COM1). Lines go to guest verbatim. exit or Ctrl+] returns to aios>.';}
+      if(!rest){guestMode=false;r='guest> serial console (COM1). Lines go to guest verbatim. exit or Ctrl+] returns to aios>.';}
       else if (agent().serial) { agent().serial(rest + '\r'); r = 'serial> ' + rest; }
       else r = 'serial unavailable (boot first)';
     } else r = 'unknown command: ' + c + ' — type help';
     print(r); return r;
   }
+  function exec(raw){var cmd=String(raw||'').trim();if(!cmd)return '';
+    if(cmd==='clear'){lines=[];render();return '';}
+    history.push(cmd);hIdx=history.length;saveHistory();audit('cmd',cmd);
+    var st=agent().status?agent().status():{};
+    if(st.running&&agent().serial){agent().serial(cmd+'\r');return 'guest> '+cmd;}
+    if(cmd==='boot'){return hostExec(cmd);}
+    print('AIOS> '+cmd+'\n[terminal: boot AIOS first — guest shell is authoritative, host is its view]');return 'boot first';}
   function mount() {
     var host = document.getElementById('aiosTerminal'); if (!host || host.dataset.mounted) return;
     host.dataset.mounted = '1';
@@ -405,14 +427,15 @@
       ['help','status','metrics','agents','ai','audit','admin','power','route','colab login','colab jobs','colab status','colab staged','model','llm status','llm install','own status','ledger','pkg list','boot','clear'].map(function (c) {
         return '<button type="button" data-term-cmd="' + c + '">' + c + '</button>';
       }).join('') + '</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap"><input id="aiosTermSearch" placeholder="search scrollback (Ctrl+F)" style="background:#02060d;color:#e8eefc;border:1px solid #22345a;border-radius:10px;padding:8px"><button type="button" id="aiosTermCopy">Copy all</button><button type="button" id="aiosTermPaste">Paste</button><span id="aiosTermSize"></span></div>' +
       '<input id="aiosTermInput" placeholder="aios> type command, Enter (help)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ' +
       'style="width:min(560px,90%);background:#02060d;color:#e8eefc;border:1px solid #22345a;border-radius:10px;padding:10px">';
     host.querySelectorAll('[data-term-cmd]').forEach(function (b) {
       b.addEventListener('click', function () { exec(b.dataset.termCmd); });
     });
     var inp = document.getElementById('aiosTermInput');
-    var CMDS = ['help','status','metrics','agents','ai','audit','admin','power','route','colab login','colab jobs','colab boot model 10m --consent','colab boot os --consent','colab boot kernel --consent','colab boot package --consent','colab boot app --consent','colab boot state --consent','colab boot artifact --consent','colab status','colab monitor','colab import model','colab import os','colab import kernel','colab import package','colab import app','colab import state','colab import artifact','colab staged','colab apply os','metrics','metrics json','agents','model','llm status','llm install','llm ask','own status','ledger',
-      'pkg list','pkg install','pkg update','pkg remove','pkg verify','pkg rollback','boot','serial','clear'];
+    var CMDS = COMMANDS.concat(['help','status','metrics','agents','ai','audit','admin','power','route','colab login','colab jobs','colab boot model 10m --consent','colab boot os --consent','colab boot kernel --consent','colab boot package --consent','colab boot app --consent','colab boot state --consent','colab boot artifact --consent','colab status','colab monitor','colab import model','colab import os','colab import kernel','colab import package','colab import app','colab import state','colab import artifact','colab staged','colab apply os','metrics','metrics json','agents','model','llm status','llm install','llm ask','own status','ledger',
+      'pkg list','pkg install','pkg update','pkg remove','pkg verify','pkg rollback','boot','serial','clear']);
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'Tab') { e.preventDefault();
         var m = CMDS.filter(function(c){return c.indexOf(inp.value)===0;});
@@ -422,6 +445,14 @@
       else if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); exec('clear'); }
       else if (e.key === 'c' && e.ctrlKey) { print('aios> ' + inp.value + '^C'); inp.value = ''; }
       else if (e.key === 'Enter') { exec(inp.value); inp.value = ''; }
+      else if(e.key==='f'&&e.ctrlKey){e.preventDefault();document.getElementById('aiosTermSearch').focus();}
+      else if(e.key==='a'&&e.ctrlKey){e.preventDefault();inp.setSelectionRange(0,0);}
+      else if(e.key==='e'&&e.ctrlKey){e.preventDefault();inp.setSelectionRange(inp.value.length,inp.value.length);}
+      else if(e.key==='u'&&e.ctrlKey){e.preventDefault();inp.value='';}
+      else if(e.key==='w'&&e.ctrlKey){e.preventDefault();inp.value=inp.value.replace(/\S+\s*$/,'');}
+      else if(e.key==='r'&&e.ctrlKey){e.preventDefault();var q=prompt('reverse history search');var hit=history.slice().reverse().find(function(h){return q&&h.includes(q);});if(hit)inp.value=hit;}
+      else if(e.key==='PageUp'){e.preventDefault();outEl().scrollTop-=outEl().clientHeight;}
+      else if(e.key==='PageDown'){e.preventDefault();outEl().scrollTop+=outEl().clientHeight;}
       else if (e.key === 'ArrowUp') { e.preventDefault(); if (hIdx > 0) inp.value = history[--hIdx] || ''; }
       else if (e.key === 'ArrowDown') { e.preventDefault(); if (hIdx < history.length) inp.value = history[++hIdx] || ''; }
     });
@@ -431,12 +462,17 @@
         var sel = String(window.getSelection() || '');
         if (sel && navigator.clipboard) navigator.clipboard.writeText(sel).catch(function(){});
       }); }
-    audit('terminal','mounted'); print('AIOS terminal — AI audit/administration here, no floating avatar. Type help/audit/admin.');
+    var srch=document.getElementById('aiosTermSearch');if(srch)srch.addEventListener('input',function(){search(srch.value);});
+    var cp=document.getElementById('aiosTermCopy');if(cp)cp.onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(lines.join('\n'));};
+    var ps=document.getElementById('aiosTermPaste');if(ps)ps.onclick=function(){navigator.clipboard&&navigator.clipboard.readText().then(function(t){inp.value+=t;inp.focus();});};
+    if(typeof ResizeObserver!=='undefined'&&out){new ResizeObserver(function(){termCols=Math.max(20,Math.floor(out.clientWidth/7.8));termRows=Math.max(5,Math.floor(out.clientHeight/19));var z=document.getElementById('aiosTermSize');if(z)z.textContent=termCols+'x'+termRows;}).observe(out);}
+    audit('terminal','mounted unified'); print('AIOS terminal — ONE session: guest shell authoritative, host xterm-grade view. Boot, then help.');
   }
   global.AIOSAgent = global.AIOSAgent || {};
   global.AIOSAgent.terminal = exec;         /* API parity with typing */
   global.AIOSAgent.terminalHelp = function () { return HELP; };
   global.AIOSAgent.terminalLines = function () { return lines.slice(); };
+  global.AIOSAgent.terminalWrite = writeRaw; global.AIOSAgent.terminalSearch=search; global.AIOSAgent.terminalComplete=complete; global.AIOSAgent.terminalSize=function(){return {cols:termCols,rows:termRows};};
   global.AIOSAgent.audit = function () { return auditLog.slice(); };
   global.AIOSAgent.admin = function () { return exec('admin'); };
   global.AIOSAgent.colab = function (a) { return exec('colab ' + (a||'help')); };
@@ -455,5 +491,5 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
     else mount();
   }
-  if (typeof module !== 'undefined') module.exports = { exec: exec, llmStatus: llmStatus, LLM: LLM, ownStatus: ownStatus, OWN: OWN, HELP: HELP, metrics: metricsObj, agents: function(){return agents;}, audit: function(){return auditLog.slice();}, verifyArtifact: verifyArtifact, COLAB_JOBS: COLAB_JOBS, ARCH: ARCH, routeJob: routeJob };
+  if (typeof module !== 'undefined') module.exports = { exec: exec, hostExec: hostExec, writeRaw: writeRaw, search: search, complete: complete, COMMANDS: COMMANDS, ansi: ansi, llmStatus: llmStatus, LLM: LLM, ownStatus: ownStatus, OWN: OWN, HELP: HELP, metrics: metricsObj, agents: function(){return agents;}, audit: function(){return auditLog.slice();}, verifyArtifact: verifyArtifact, COLAB_JOBS: COLAB_JOBS, ARCH: ARCH, routeJob: routeJob };
 })(typeof window !== 'undefined' ? window : globalThis);

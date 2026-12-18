@@ -1,0 +1,10 @@
+import {createRequire} from 'node:module';const require=createRequire(import.meta.url);
+const T=require('./aios-terminal.js');let sent='';
+globalThis.AIOSAgent={status:()=>({running:true}),serial:s=>{sent+=s;}};
+let r=T.exec('metrics');if(sent!=='metrics\r')throw new Error('not routed to guest: '+sent);
+T.writeRaw('hello \x1b[32mgreen\x1b[0m https://example.com\nAIOS> ');
+if(!T.ansi('\x1b[31mred\x1b[0m').includes('color:#ff7b72'))throw new Error('ansi');
+if(T.search('hello')<1)throw new Error('search');
+if(!T.complete('met').includes('metrics'))throw new Error('complete');
+if(!T.COMMANDS.includes('llm')||!T.COMMANDS.includes('keyboard'))throw new Error('unified commands');
+console.log('terminal-test PASS unified routing/ansi/search/completion');

@@ -37,7 +37,10 @@
 #define FB_W 1280
 #define FB_H 1024
 #define E1000_BAR 0xFEBC0000ULL
-#define RAM_SIZE (64u*1024u*1024u)
+#ifndef AIOS_RAM_MB
+#define AIOS_RAM_MB 256
+#endif
+#define RAM_SIZE ((uint32_t)AIOS_RAM_MB*1024u*1024u)
 #define DISK_CAP (16u*1024u*1024u)
 #define SERIAL_CAP (4u*1024u*1024u)
 #define SEG_ES 0

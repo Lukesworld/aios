@@ -35,7 +35,7 @@ footer{color:#93a5c4;margin-top:48px;font-size:.9rem}
 <div class="tag">Newman Ventures · Free · Open source Apache-2.0 · build v20 · GitHub-updatable · CPU-first</div>
 <h1>AIOS — computers for AI, not people.</h1>
 <h2>Browser demo — AIOS boots live in your browser</h2>
-<p>The actual GUI, not a replay. Emulator: <strong>native C core compiled to WebAssembly</strong> (<code>/vcomputer.wasm</code>, not QEMU; 21.9 MIPS measured in Node vs 2.2–3.5 for JS). OS: <strong>AIOS v2 full version — 15 apps</strong> (<code>/guest.img</code>). Pressing Boot paints the real READY desktop instantly, then the native WASM machine boots behind it and swaps in, with <strong>direct touch</strong> (tap what you want) or <strong>relative trackpad</strong> mode — your choice, toggle below. <strong>This is a computer for the AI, not for people:</strong> the agent API (<code>window.AIOSAgent</code>) is the primary interface; human touch is secondary. JS engine + snapshot are fallback only.</p>
+<p>The actual GUI, not a replay. Emulator: <strong>native C core compiled to WebAssembly</strong> (<code>/vcomputer.wasm</code>, not QEMU; 29.2 MIPS measured in Node (220M insns to READY, 7.54s, local VM) vs 2.2–3.5 for JS). OS: <strong>AIOS v2 full version — 15 apps</strong> (<code>/guest.img</code>). Pressing Boot paints the real READY desktop instantly, then the native WASM machine boots behind it and swaps in, with <strong>direct touch</strong> (tap what you want) or <strong>relative trackpad</strong> mode — your choice, toggle below. <strong>This is a computer for the AI, not for people:</strong> the agent API (<code>window.AIOSAgent</code>) is the primary interface; human touch is secondary. JS engine + snapshot are fallback only.</p>
 <div id="screenWrap"><canvas id="screen" width="800" height="600" tabindex="0" aria-label="AIOS screen. Click, then type."></canvas><svg id="cursor" viewBox="0 0 14 19"><path d="M1 1 L12 10 L7.5 11 L10 17.5 L7.5 18.5 L5 12 L1 15.5 Z" fill="#fff" stroke="#0a1428" stroke-width="1.4"/></svg><div id="bootOverlay"><h3>AIOS</h3><div id="progWrap"><div id="progBar"></div></div><div id="progText">Press Boot — real desktop paints instantly, native WASM machine resumes behind it.</div></div></div>
 <p>
 <button id="installBtn" hidden>⬇ Install AIOS app (PWA, offline)</button><button id="bootBtn">▶ Boot AIOS</button>
@@ -57,10 +57,7 @@ AIOSAgent.screenshot()      // PNG data URL
 AIOSAgent.ledger()          // signed-ledger lines seen</pre></div></details>
 <p id="status">status: idle — press Boot. Touch what you want, or switch to Trackpad. Agents: AIOSAgent API is primary.</p>
 <p id="memStatus">memory: checking local storage…</p>
-<div class="card"><h3>AIOS terminal — AI audit / administration / CLI / power / Colab / model / ledger / packages</h3><div id="aiosTerminal"></div></div>
-<details id="consoleDetails"><summary>Serial console (COM1) — hidden by default</summary><div id="term">Serial terminal (COM1) will appear here.</div>
-<p><input id="serialInput" placeholder="Type a serial command, Enter to send (e.g. help)" autocomplete="off">
-<button id="sendBtn">Send</button></p></details>
+<div class="card"><h3>AIOS terminal — ONE unified session (guest shell authoritative; host xterm-grade view of same COM1)</h3><p><small>Console = guest COM1/shell. Terminal = this view/input. Same commands, history and output — no separate serial console.</small></p><div id="aiosTerminal"></div></div>
 <p>The next computers aren't for people. AI agents need machines they can boot, use, prove what they did on, and hand to the next AI. Built 17 December 2026 by Ben Luke Psaila with Muse, Gemini and Codex — a complete owned stack, offered free.</p>
 <div class="card">
 <h3>Machine memory — saved locally, survives reload</h3>
@@ -94,7 +91,7 @@ AIOSAgent.ledger()          // signed-ledger lines seen</pre></div></details>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const canvas=$('screen'),ctx=canvas.getContext('2d'),term=$('term');
+const canvas=$('screen'),ctx=canvas.getContext('2d');
 let machine=null,running=false,raf=0,chunk=100000,serialSeen=0,termText='';
 let startAt=0,elapsedMs=0,insnsAtStart=0,lastStatus=0,lastSave=0,saving=false;
 let bootCount=0,lastBoot=null,ledgerText='',restoredFrom=null,imgData=null,lastFbHash=-1,guiLive=false,lastRender=0,painted=false,engine='wasm';
@@ -138,7 +135,7 @@ async function saveState(reason){if(saving)return;const disk=machine&&machine.di
 
 function setStatus(s){$('status').textContent='status: '+s;}
 function appendTerm(s){if(!s)return;termText+=s;if(termText.length>200000)termText=termText.slice(-150000);
- term.textContent=termText;term.scrollTop=term.scrollHeight;
+ if(window.AIOSAgent&&AIOSAgent.terminalWrite)AIOSAgent.terminalWrite(s);
  const lines=s.split('\n').filter(l=>/ledger/i.test(l));
  if(lines.length){ledgerText=(ledgerText+'\n'+lines.join('\n')).slice(-8000);}}
 function drainSerial(){if(!machine)return;const s=machine.serialOut;
@@ -169,7 +166,7 @@ function renderFb(){if(!machine||!machine.getFramebuffer)return;let fb;
  ctx.putImageData(imgData,0,0);}
 
 function frame(){if(!running||!machine)return;
- const deadline=performance.now()+24;let r;
+ const deadline=performance.now()+32;let r;
  try{while(performance.now()<deadline){r=machine.run(chunk);
    if(r===false||r==='halted')break;}}catch(e){stop('error: '+e.message);return;}
  drainSerial();
@@ -192,6 +189,27 @@ async function paintReadyFb(){return new Promise(res=>{const img=new Image();
  img.onload=()=>{canvas.width=img.width;canvas.height=img.height;ctx.drawImage(img,0,0);
   painted=true;drawShell(100,'');res(true);};
  img.onerror=()=>res(false);img.src='/fb-ready.webp';});}
+
+/* VM Web Worker (steroids): emulator off UI thread. Enable ?worker=1 or
+   localStorage aios-vm-worker=1; fallback main-thread on any failure. */
+function workerWanted(){try{return new URLSearchParams(location.search).get('worker')==='1'||localStorage.getItem('aios-vm-worker')==='1';}catch(e){return false;}}
+async function createWorkerMachine(wasmUrl,guest,state){
+ const wasm=await(await fetch(wasmUrl)).arrayBuffer();
+ const w=new Worker('/vm-worker.js?v=20');
+ const m={insns:0,mode:64,serialOut:'',disk:state.slice(),_fb:null,_inflight:false,
+  load(){},run(budget){if(!this._inflight){this._inflight=true;w.postMessage({type:'run',budget});}return 'instruction limit';},
+  getFramebuffer(){return this._fb||{data:new Uint8Array(800*600*4),width:800,height:600,pitch:3200,bpp:32};},
+  pushSerial(d){w.postMessage({type:'serial',data:d});},pushKey(sc){w.postMessage({type:'key',sc});},
+  pushMouse(b){w.postMessage({type:'mouse',bytes:Array.from(b)});}};
+ await new Promise((res,rej)=>{const to=setTimeout(()=>rej(new Error('worker timeout')),15000);
+  w.onmessage=e=>{const d=e.data||{};if(d.type==='ready'){clearTimeout(to);res();}
+   else if(d.type==='frame'){m._inflight=false;m.insns=d.insns;m.serialOut=d.serial;m._fb={data:new Uint8Array(d.fb),width:d.w,height:d.h,pitch:d.w*4,bpp:32};w.postMessage({type:'disk'});}
+   else if(d.type==='disk'){m.disk=new Uint8Array(d.disk);}
+   else if(d.type==='error'){m._inflight=false;console.warn('vm-worker',d.error);}};
+  w.onerror=e=>rej(new Error(e.message||'worker error'));
+  const g=guest.slice().buffer,d=state.slice().buffer;
+  w.postMessage({type:'init',wasm,guest:g,disk:d},[wasm,g,d]);});
+ return m;}
 async function boot(){if(running)return;
  $('bootBtn').disabled=true;painted=false;guiLive=false;lastFbHash=-1;
  const t0=performance.now();
@@ -210,8 +228,8 @@ async function boot(){if(running)return;
   setStatus('GUI restored in '+Math.round(performance.now()-t0)+'ms — native WASM machine booting behind it…');
   try{
    if(!window.AIOSWasm)throw new Error('wasm loader missing');
-   machine=await window.AIOSWasm.createMachine('/vcomputer.wasm?v=20',{disk:state,vesaMax:[800,600]});
-   machine.load(0x7c00,guest);engine='native WASM';chunk=2000000;
+   if(workerWanted()){machine=await createWorkerMachine('/vcomputer.wasm?v=20',guest,state);engine='native WASM (Web Worker)';chunk=8000000;}
+   else{machine=await window.AIOSWasm.createMachine('/vcomputer.wasm?v=20',{disk:state,vesaMax:[800,600]});machine.load(0x7c00,guest);engine='native WASM';chunk=4000000;}
   }catch(werr){
    /* Fallback: restore pre-booted snapshot into JS machine (live instantly). */
    setStatus('WASM unavailable ('+werr.message+') — restoring snapshot into JS engine…');
@@ -232,7 +250,7 @@ async function boot(){if(running)return;
   memMsg(restoredFrom==='seed'
    ?'memory: first boot #'+bootCount+' from seed state disk — will save locally'
    :'memory: restored boot #'+bootCount+' from '+restoredFrom+' · last boot '+new Date(lastBoot).toLocaleString());
-  serialSeen=0;termText='';term.textContent='';
+  serialSeen=0;termText='';
   if(engine==='JS snapshot'){serialSeen=(machine.serialOut||'').length;
    appendTerm((machine.serialOut||'').slice(-4000));guiLive=true;}
   $('screenWrap').scrollIntoView({behavior:'smooth',block:'start'});
@@ -304,10 +322,6 @@ $('kbdToggle').onclick=()=>{guestKeyboard.toggle();canvas.focus();};
 $('forceUpdate').onclick=async()=>{try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));
  const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(r=>r.unregister()));}catch(e){}
  location.replace('/?v=20&fresh='+Date.now());};
-function sendSerial(){const v=$('serialInput').value;if(!machine){setStatus('boot first, then send serial');return;}
- machine.pushSerial&&machine.pushSerial(v+'\r');/* guest echoes; no local dup */$('serialInput').value='';}
-$('sendBtn').onclick=sendSerial;
-$('serialInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendSerial();});
 
 
 /* ---------- relative trackpad mouse (Ben preference, 17 Dec 2026) ----------
@@ -405,7 +419,7 @@ async function updateFromGitHub(){const st=$('ghStatus');st.textContent=' checki
  try{const r=await fetch('https://api.github.com/repos/Lukesworld/aios/commits/main',{headers:{Accept:'application/vnd.github+json'}});
   if(!r.ok)throw new Error('GitHub HTTP '+r.status);const c=await r.json();const sha=c.sha;
   const prev=localStorage.getItem('aios-gh-sha');
-  const assets=['site/index.html','site/aios-terminal.js','site/sw.js'];
+  const assets=['site/index.html','site/aios-terminal.js','site/sw.js','site/vm-worker.js','site/vcomputer-wasm.js','site/asset-manifest.json','package.json','tools/vendor_xterm.mjs','TERMINAL.md'];
   for(const a of assets){const rr=await fetch('https://raw.githubusercontent.com/Lukesworld/aios/'+sha+'/'+a);
    if(!rr.ok)throw new Error(a+' HTTP '+rr.status);await rr.text();}
   localStorage.setItem('aios-gh-sha',sha);

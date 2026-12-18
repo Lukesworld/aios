@@ -9,9 +9,9 @@ def run(cmd):
     subprocess.run(cmd, cwd=ROOT, check=True)
 for f in sorted((ROOT/"tools").glob("*.py")):
     run([sys.executable, "-m", "py_compile", str(f.relative_to(ROOT))])
-for f in ["site/vcomputer-wasm.js","site/sw.js","site/worker-small.js","cloud/cloudflare-compute/worker.js"]:
+for f in ["site/vcomputer-wasm.js","site/sw.js","site/worker-small.js","cloud/cloudflare-compute/worker.js","site/aios-terminal.js","site/vm-worker.js","tools/vendor_xterm.mjs"]:
     run(["node", "--check", f])
-for t in ["site/keyboard-test.mjs","site/ime-test.mjs","site/llm-test.mjs"]:
+for t in ["site/keyboard-test.mjs","site/ime-test.mjs","site/llm-test.mjs","site/terminal-test.mjs"]:
     run(["node", t])
 run([sys.executable, "tools/make_asset_manifest.py", "--check"])
 if "--build" in sys.argv:

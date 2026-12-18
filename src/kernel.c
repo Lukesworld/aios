@@ -21,9 +21,9 @@ static void prog_qpu12(void){
  print("% (simulated, no quantum hardware)\n");
  ledger_add("qpu12","GROVER_RUN state=A");}
 static void prog_mem(void){
- print("RAM 64MiB guest, identity-mapped\n");
+ print("RAM 256MiB guest, identity-mapped\n");
  print("frames used=");print_u64(frames_used);
- print(" / ");print_u64((0x4000000ULL-0x3C00000ULL)/4096);
+ print(" / ");print_u64((0x10000000ULL-0x3C00000ULL)/4096);
  print(" (4KiB frames)\n");
  print("heap used=");print_u64(heap_used);print(" / ");print_u64(HEAP_SIZE);
  print(" bytes\nticks=");print_u64(ticks);print(" (100Hz)\n");
@@ -228,7 +228,7 @@ static int has(const char*h,const char*n){int nl=slen(n);
 static void cmd_metrics(void){
  print("metrics (guest-measured, inside AIOS)\n");
  print(" cpu x86_64 long-mode ticks=");print_u64(ticks);print(" (100Hz) uptime_s=");
- print_u64(ticks/100);print("\n RAM 64MiB guest frames_used=");print_u64(frames_used);
+ print_u64(ticks/100);print("\n RAM 256MiB guest frames_used=");print_u64(frames_used);
  print(" heap_used=");print_u64(heap_used);print("/");print_u64(HEAP_SIZE);
  print("\n disk sectors=");print_u64(disk_sectors);print(" boot_count=");
  print_u64(boot_count);print(" ledger_entries=");print_u64(ledger_n);
@@ -308,6 +308,7 @@ static void shell_cmd(char*cmd){
   print(" keyboard [show|hide|toggle|status|move x y|resize w h]  (guest floating, Ctrl-K toggles)\n");
   print(" photo [file] video [play|pause|seek n] wallpaper photo|aurora\n");
   print(" snake calc [expr] paint synth qpu20 [qubits] crypto serve [port] ps elf\n");
+  print(" status cpu llm own update pkg audit admin model terminal\n");
   print(" metrics agents arch power colab [login|jobs|boot <type> --consent|status|monitor|import|staged|apply]\n");
   print(" version ticks clear halt reboot\n");
   print("programs: terminal browser editor files qpu12 ledger ai settings about photos video snake calc paint synth vm user\n");}
@@ -326,6 +327,10 @@ static void shell_cmd(char*cmd){
    print("route -> GUEST (inside AIOS framebuffer)\n");
   else{print("route -> COLAB headless job: colab boot ");print(j);
    print(" --consent, return via colab import ");print(j);print("\n");}}
+ else if(seq(cmd,"status")||seq(cmd,"cpu")||seq(cmd,"audit")||seq(cmd,"admin")||seq(cmd,"model")||seq(cmd,"terminal")||starts(cmd,"llm")||starts(cmd,"own")||starts(cmd,"pkg")||seq(cmd,"update")){
+  /* Unified terminal: guest shell is authoritative; host-only capabilities
+     are requested via OSC777 bridge and rendered in the SAME session. */
+  print("\x1b]777;AIOS_HOST;");print(cmd);print("\x07");ledger_add("terminal","HOST_BRIDGE command");}
  else if(seq(cmd,"progs")){for(int i=0;i<NPROGS;i++){
   print(progs[i].name);print(" - ");print(progs[i].desc);print("\n");}}
  else if(starts(cmd,"run ")){if(!run_prog(cmd+4)){print("ERR no such program\n");return;}}

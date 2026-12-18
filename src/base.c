@@ -54,7 +54,7 @@ void ledger_export(void){
   print(" op=");print(e->op);print(" prev=");print_hash(e->prev);
   print(" hash=");print_hash(e->hash);print("\n");}}
 
-#define RAM_TOP 0x4000000ULL /* 64MiB guest RAM */
+#define RAM_TOP 0x10000000ULL /* 256MiB guest RAM (steroids); identity paging covers 4GiB */
 #define FRAME_BASE 0x3C00000ULL /* above heap, below RAM top */
 static u8 frame_bitmap[(RAM_TOP-FRAME_BASE)/4096/8];
 u64 frames_used=0,heap_used=0;

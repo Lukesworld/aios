@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { createMachine } = require('../vcomputer-wasm.js');
+const { createMachine } = require('../../vcomputer-wasm.js');
 const vw = +(process.argv[2] || 800), vh = +(process.argv[3] || 600);
 const wasm = readFileSync(new URL('../vcomputer.wasm', import.meta.url));
 const guest = readFileSync(new URL('../../guest.img', import.meta.url));

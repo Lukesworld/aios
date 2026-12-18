@@ -59,12 +59,33 @@ export default { async fetch(req, env) {
     const r = await serve('html', 'text/html; charset=utf-8', 'no-cache');
     if (r) return r;
   }
+  if (u.pathname === '/api/shard' && req.method === 'POST') {
+    // Free Cloudflare offload: bounded deterministic shard (<8ms CPU target).
+    let b; try { b = await req.json(); } catch { return Response.json({error:'json'}, {status:400}); }
+    const lo=Math.max(0,Math.floor(b.lo||0)), hi=Math.min(lo+200000,Math.floor(b.hi||0));
+    if (b.type==='primes' && hi>lo) { let c=0; const sieve=new Uint8Array(hi); sieve.fill(1,2);
+      for(let n=2;n*n<hi;n++) if(sieve[n]) for(let m=n*n;m<hi;m+=n) sieve[m]=0;
+      for(let n=lo;n<hi;n++) c+=sieve[n];
+      return Response.json({ok:true,type:'primes',lo,hi,result:c,tier:'cloudflare-worker-free'}); }
+    if (b.type==='hash' && typeof b.data==='string' && b.data.length<=65536) {
+      const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(b.data));
+      return Response.json({ok:true,type:'hash',result:[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join(''),tier:'cloudflare-worker-free'}); }
+    return Response.json({error:'type primes|hash, bounded'}, {status:400});
+  }
+  if (u.pathname === '/api/ai' && req.method === 'POST') {
+    // Workers AI dynamic burst brain; free 10k neurons/day. No Google credits.
+    if (!env.AI) return Response.json({error:'AI binding absent'}, {status:503});
+    let b; try { b = await req.json(); } catch { return Response.json({error:'json'}, {status:400}); }
+    const prompt=String(b.prompt||'').slice(0,4000); if(!prompt) return Response.json({error:'prompt'}, {status:400});
+    const r=await env.AI.run('@cf/openai/gpt-oss-20b',{messages:[{role:'user',content:prompt}],max_tokens:512});
+    return Response.json({ok:true,tier:'cloudflare-workers-ai-free',result:r});
+  }
   if (u.pathname === '/api/power' || u.pathname === '/api/health') {
     return new Response(JSON.stringify({ ok: true, aios: 'full', keyboard: 'guest-inside-framebuffer', build: 'v20',
-      floatingAI: false, terminal: 'audit/admin', llm:{model:'HuggingFaceTB/SmolLM2-135M-Instruct',params:'135M',license:'Apache-2.0',tier:'host/WASM brain beside 64MiB guest, lazy download ~112-137MB cached',command:'llm install | llm ask <prompt>',revision:'12fd25f77366fa6b3b4b768ec3050bf629380bac',onnx_q4f16_sha256:'9358cd4ce037c304621f8c194a525607ae7c5ea73239fcae4c21bd02f2e34ff7'},
+      floatingAI: false, terminal: 'unified guest-console/host xterm-grade, one session', llm:{model:'HuggingFaceTB/SmolLM2-135M-Instruct',params:'135M',license:'Apache-2.0',tier:'host/WASM brain beside 256MiB guest, lazy download ~112-137MB cached',command:'llm install | llm ask <prompt>',revision:'12fd25f77366fa6b3b4b768ec3050bf629380bac',onnx_q4f16_sha256:'9358cd4ce037c304621f8c194a525607ae7c5ea73239fcae4c21bd02f2e34ff7'},
       architecture: 'renderer-on-domain, everything-else-Colab, terminal loop',
       renderer: 'domain: canvas/WebGPU/vGPU2 display, input, terminal, keyboard, PWA cache, local state, verify/stage',
-      compute: { cloudflare: 'edge delivery + Workers shards/AI burst (128MB isolate hard cap)',
+      compute: { cloudflare: 'FREE offload: /api/shard deterministic bounded shards + /api/ai Workers AI dynamic burst (10k neurons/day, 128MB isolate cap, no Google credits)', browser:'interactive VM compute 256MiB guest', offload:{shard:'/api/shard',ai:'/api/ai'},
         colab: 'everything heavy: train/build/render-offline/data, ~12GB+T4, one Google login, interactive notebook only',
         oracle: 'dropped' },
       jobs: ['model','os','kernel','package','app','state','render','artifact'],
