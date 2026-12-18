@@ -14,14 +14,14 @@ export class AiosSession {
     const ex = instance.exports, mem = () => new Uint8Array(ex.memory.buffer);
     ex.vc_init(800, 600);
     const guest = new Uint8Array(await (await this.env.ASSETS.fetch('https://assets/guest.img')).arrayBuffer());
-    const ckpt = await this.ctx.storage.get('checkpoint'); // gzip sparse pages (see README)
-    if (ckpt) { /* restore pages into linear memory */ }
-    else {
-      const disk = new Uint8Array(await (await this.env.ASSETS.fetch('https://assets/state.img')).arrayBuffer());
-      mem().set(disk.subarray(0, ex.vc_disk_cap()), ex.vc_disk_ptr());
-      ex.vc_set_disk_len(disk.length);
-      mem().set(guest, ex.vc_ram_ptr() + 0x7c00);
-    }
+    // Checkpoint v1 = persisted disk only. CPU/device state has no export in
+    // vcomputer.c, so restore = cold-boot guest on saved disk (honest limit).
+    const ckpt = await this.ctx.storage.get('checkpoint-v1');
+    const disk = ckpt ? new Uint8Array(ckpt.disk)
+      : new Uint8Array(await (await this.env.ASSETS.fetch('https://assets/state.img')).arrayBuffer());
+    mem().set(disk.subarray(0, ex.vc_disk_cap()), ex.vc_disk_ptr());
+    ex.vc_set_disk_len(Math.min(disk.length, ex.vc_disk_cap()));
+    mem().set(guest, ex.vc_ram_ptr() + 0x7c00);
     this.m = { ex, mem, prevFb: null };
     return this.m;
   }
@@ -35,7 +35,12 @@ export class AiosSession {
         const o = ((ty * T + y) * W + tx * T) * 4;
         for (let i = 0; i < T * 4; i++) if (fb[o + i] !== m.prevFb[o + i]) { changed = true; break outer; }
       }
-      if (changed) tiles.push([tx, ty]);
+      if (changed) { // include tile pixels (rows concatenated, base64)
+        const px = new Uint8Array(T * T * 4);
+        for (let y = 0; y < T; y++) px.set(fb.subarray(((ty*T+y)*W+tx*T)*4, ((ty*T+y)*W+tx*T+T)*4), y*T*4);
+        let bin = ''; for (let i = 0; i < px.length; i += 8192) bin += String.fromCharCode(...px.subarray(i, i+8192));
+        tiles.push({ x: tx, y: ty, px: btoa(bin) });
+      }
     }
     m.prevFb = fb.slice();
     return tiles; // payload extraction omitted in prototype; tiles -> binary WS frames
@@ -50,6 +55,7 @@ export class AiosSession {
       await new Promise(r => setTimeout(r, 0)); // yield: input messages interleave
     }
     this.running = false;
+    await this.ctx.storage.setAlarm(Date.now() + 60_000); // idle checkpoint
     ws.send(JSON.stringify({ type: 'tick-done' })); // client sends next tick (resets 30s CPU)
   }
   async fetch(req) {
@@ -65,16 +71,20 @@ export class AiosSession {
     if (d.type === 'serial') for (const c of d.data) m.ex.vc_push_serial(c.charCodeAt(0) & 255);
     if (d.type === 'tick' || d.type === 'key' || d.type === 'mouse') await this.runLoop(ws);
   }
-  async alarm() { // checkpoint on idle; sparse gzip ~965KiB proven locally
+  async alarm() { // checkpoint on idle, same key machine() restores from
     const m = await this.machine();
-    await this.ctx.storage.put('disk', m.mem().slice(m.ex.vc_disk_ptr(), m.ex.vc_disk_ptr() + m.ex.vc_disk_len()));
+    await this.ctx.storage.put('checkpoint-v1', { version: 1, savedAt: Date.now(),
+      disk: m.mem().slice(m.ex.vc_disk_ptr(), m.ex.vc_disk_ptr() + m.ex.vc_disk_len()) });
   }
 }
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/session') {
-      const id = env.AIOS_SESSION.idFromName(url.searchParams.get('id') || 'ben');
+      const sid = url.searchParams.get('id');
+      if (!sid || !/^[A-Za-z0-9_-]{8,128}$/.test(sid))
+        return new Response('session id required (8-128 chars, no shared default)', { status: 400 });
+      const id = env.AIOS_SESSION.idFromName(sid);
       return env.AIOS_SESSION.get(id).fetch(req);
     }
     if (url.pathname === '/shard' && req.method === 'POST') { // deterministic edge shard, <=8ms CPU

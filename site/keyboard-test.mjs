@@ -1,7 +1,7 @@
 import assert from 'node:assert';import fs from 'node:fs';
 const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');
-const gui=fs.readFileSync(new URL('../ai-os/src/gui.c',import.meta.url),'utf8');
-const kernel=fs.readFileSync(new URL('../ai-os/src/kernel.c',import.meta.url),'utf8');
+const gui=fs.readFileSync(new URL('../src/gui.c',import.meta.url),'utf8');
+const kernel=fs.readFileSync(new URL('../src/kernel.c',import.meta.url),'utf8');
 // Guest window is the keyboard; domain has no DOM keyboard/IME overlay.
 for(const s of ['draw_guest_keyboard','kb_click','gui_keyboard_move','gui_keyboard_resize',
                 'Keyboard  ->  ','drag title','kb_inject','kbd_buf[kbd_head'])

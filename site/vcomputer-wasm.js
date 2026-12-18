@@ -10,13 +10,21 @@
 (function (global) {
 async function createMachine(wasmSource, opts) {
   opts = opts || {};
-  let bytes = wasmSource;
-  if (typeof wasmSource === 'string') {
-    const r = await fetch(wasmSource);
-    if (!r.ok) throw new Error('vcomputer.wasm HTTP ' + r.status);
-    bytes = await r.arrayBuffer();
+  let instance;
+  if (typeof wasmSource === 'string' && WebAssembly.instantiateStreaming) {
+    try { // streaming compile; needs application/wasm MIME
+      ({ instance } = await WebAssembly.instantiateStreaming(fetch(wasmSource), {}));
+    } catch (e) { instance = null; } // fall through to buffered path
   }
-  const { instance } = await WebAssembly.instantiate(bytes, {});
+  if (!instance) {
+    let bytes = wasmSource;
+    if (typeof wasmSource === 'string') {
+      const r = await fetch(wasmSource);
+      if (!r.ok) throw new Error('vcomputer.wasm HTTP ' + r.status);
+      bytes = await r.arrayBuffer();
+    }
+    ({ instance } = await WebAssembly.instantiate(bytes, {}));
+  }
   const ex = instance.exports;
   const mem = () => new Uint8Array(ex.memory.buffer);
   const [vw, vh] = opts.vesaMax || [1280, 1024];

@@ -4,8 +4,8 @@ with default documents and photographic media (JPEG/PNG/BMP + MJPEG clip)
 so Photos/Video load real files from the filesystem on first boot.
 Boot count 0 in superblock -> first boot is #1 and shows Welcome."""
 import os, struct
-ROOT = os.path.expanduser('~/workspace/ai-os')
-IMG = ROOT + '/build/state-v2.img'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IMG = os.path.join(ROOT, 'build', 'state-v2.img')
 SECT = 512
 TOTAL = 8192  # 4MiB
 img = bytearray(TOTAL * SECT)
@@ -45,7 +45,7 @@ for name, path in [('photos/sunset.jpg', 'build/media/sunset.jpg'),
                    ('photos/sunset.png', 'build/media/sunset.png'),
                    ('photos/sunset.bmp', 'build/media/sunset.bmp'),
                    ('video/clip.mjpeg', 'build/media/clip.mjpeg')]:
-    with open(ROOT + '/' + path, 'rb') as f:
+    with open(os.path.join(ROOT, path), 'rb') as f:
         files.append((name, f.read(), 0))
 DIR_SECTOR, DATA_SECTOR = 330, 512
 next_sector = DATA_SECTOR
@@ -62,6 +62,7 @@ for i, (name, data, typ) in enumerate(files):
         next_sector += (len(data) + SECT - 1) // SECT
     img[entry + 40] = typ
     img[entry + 41] = 1
+os.makedirs(os.path.dirname(IMG), exist_ok=True)
 with open(IMG, 'wb') as f:
     f.write(img)
 print('seeded', IMG, len(img), 'bytes, files', len(files),

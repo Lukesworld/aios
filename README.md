@@ -15,7 +15,7 @@ Run: `python3 vcomputer/demo.py` boots AIOS on our virtual computer (Python 3 on
 
 License: Apache-2.0. "We need to become part of the fabric, not part of the perimeter wall." — Ben Luke Psaila, 17 Dec 2026
 
-## Latest — 17 Dec 2026 evening (live at newmanventures.io)
+## Latest — v20, 18 Dec 2026 (live at newmanventures.io; canonical: REPRODUCE.md)
 
 - **Renderer on domain, everything else Colab (terminal loop):** canvas/WebGPU/vGPU2
   display, input/touch, own resizable virtual keyboard (AI speech/spelling
@@ -42,5 +42,7 @@ License: Apache-2.0. "We need to become part of the fabric, not part of the peri
 - **Honest labels:** full Colab loop not yet proven end-to-end (no real Colab
   return imported/applied yet); phone touch/mic/clipboard and PWA install
   unverified; boot AI is 87,680 params, 2.17M weights are in the ISO/Colab path.
-  Binaries (ISO/WASM/weights/images) are not in this Git snapshot; build from
-  source or use the domain download.
+  Exact VM binaries ARE in this repo as base64 parts under `binaries/`
+  (SHA-256 manifest; `python3 tools/restore_binaries.py`). Large external
+  model weights (SmolLM2/Qwen/709M) are pinned by hash/manifest, not embedded.
+  Tests: `python3 tools/run_tests.py`; toolchain: `TOOLCHAIN.md`.

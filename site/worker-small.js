@@ -29,14 +29,23 @@ export default { async fetch(req, env) {
     const v = await getAsset(env, key);
     if (!v) return null;
     const range = req.headers.get('range');
-    const etag = '"v18-' + v.length + '-' + key + '"';
+    const digest = await crypto.subtle.digest('SHA-256', v);
+    const hash = [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
+    const etag = '"sha256-' + hash + '"';
+    if (u.searchParams.get('h') && hash.startsWith(u.searchParams.get('h')))
+      cache = 'public,max-age=31536000,immutable'; // content-addressed URL
     if (req.headers.get('if-none-match') === etag)
       return new Response(null, { status: 304, headers: { ...sec, ETag: etag } });
     if (range) {
-      const m = range.match(/bytes=(\d*)-(\d*)/);
+      const m = range.match(/^bytes=(\d*)-(\d*)$/);
+      if (!m || (!m[1] && !m[2]))
+        return new Response(null, { status: 416, headers: { ...sec, 'Content-Range': 'bytes */' + v.length } });
       if (m) {
-        const start = m[1] ? parseInt(m[1]) : 0;
-        const end = m[2] ? Math.min(parseInt(m[2]), v.length - 1) : v.length - 1;
+        let start, end;
+        if (!m[1]) { const n = parseInt(m[2]); start = Math.max(0, v.length - n); end = v.length - 1; } // suffix
+        else { start = parseInt(m[1]); end = m[2] ? Math.min(parseInt(m[2]), v.length - 1) : v.length - 1; }
+        if (start > end || start >= v.length)
+          return new Response(null, { status: 416, headers: { ...sec, 'Content-Range': 'bytes */' + v.length } });
         if (start <= end) return new Response(v.subarray(start, end + 1), {
           status: 206, headers: { ...sec, 'Content-Type': type, 'Cache-Control': cache,
             ETag: etag, 'Accept-Ranges': 'bytes',
@@ -51,7 +60,7 @@ export default { async fetch(req, env) {
     if (r) return r;
   }
   if (u.pathname === '/api/power' || u.pathname === '/api/health') {
-    return new Response(JSON.stringify({ ok: true, aios: 'full', keyboard: 'guest-inside-framebuffer', build: 'v18',
+    return new Response(JSON.stringify({ ok: true, aios: 'full', keyboard: 'guest-inside-framebuffer', build: 'v20',
       floatingAI: false, terminal: 'audit/admin', llm:{model:'HuggingFaceTB/SmolLM2-135M-Instruct',params:'135M',license:'Apache-2.0',tier:'host/WASM brain beside 64MiB guest, lazy download ~112-137MB cached',command:'llm install | llm ask <prompt>',revision:'12fd25f77366fa6b3b4b768ec3050bf629380bac',onnx_q4f16_sha256:'9358cd4ce037c304621f8c194a525607ae7c5ea73239fcae4c21bd02f2e34ff7'},
       architecture: 'renderer-on-domain, everything-else-Colab, terminal loop',
       renderer: 'domain: canvas/WebGPU/vGPU2 display, input, terminal, keyboard, PWA cache, local state, verify/stage',
@@ -92,8 +101,8 @@ export default { async fetch(req, env) {
       { 'Service-Worker-Allowed': '/' });
     if (r) return r;
   }
-  if (u.pathname === '/vcomputer-wasm.js' || u.pathname === '/snapshot.js' || u.pathname === '/aios-terminal.js' || u.pathname === '/aios-keyboard.js' || u.pathname === '/vgpu2.js') {
-    const r = await serve(u.pathname.slice(1), 'text/javascript; charset=utf-8', 'public,max-age=0,must-revalidate');
+  if (u.pathname === '/vcomputer-wasm.js' || u.pathname === '/snapshot.js' || u.pathname === '/aios-terminal.js' || u.pathname === '/aios-keyboard.js' || u.pathname === '/vgpu2.js' || u.pathname === '/vm-worker.js' || u.pathname === '/asset-manifest.json') {
+    const r = await serve(u.pathname.slice(1), u.pathname.endsWith('.json') ? 'application/json' : 'text/javascript; charset=utf-8', 'public,max-age=0,must-revalidate');
     if (r) return r;
   }
   if (u.pathname === '/vcomputer.wasm') {

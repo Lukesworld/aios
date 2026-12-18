@@ -4,7 +4,7 @@ exercise net/DHCP/DNS/HTTP, self-training, AI, program creation, mouse
 click injection, screenshot, reboot persistence. Receipts -> boot-log-v1.txt"""
 import subprocess,os,time,select,socket,threading
 from http.server import BaseHTTPRequestHandler,HTTPServer
-ROOT=os.path.expanduser('~/workspace/ai-os')
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 Q=os.path.expanduser('~/workspace/tools/qemu-root/usr/bin/qemu-system-x86_64')
 env=dict(os.environ);r=os.path.expanduser('~/workspace/tools/qemu-root')
 env['LD_LIBRARY_PATH']=r+'/usr/lib/x86_64-linux-gnu:'+r+'/lib/x86_64-linux-gnu'

@@ -17,7 +17,7 @@ cp ai-core-v2/weights_int8.bin build/AIWEIGHTS
 gcc $CFLAGS -c ai-core-v2/src/ai_core.c -o build/v2/ai_core.o
 gcc $CFLAGS -c src/entry.S -o build/v2/entry.o
 gcc $CFLAGS -c src/blobs.S -o build/v2/blobs.o
-gcc $CFLAGS -c src/blobs_media.S -o build/v2/blobs_media.o build/v2/crypto.o build/v2/httpd.o build/v2/httpd_os_glue.o build/v2/sched.o build/v2/elf_loader.o build/v2/fb.o build/v2/snake.o build/v2/calc.o build/v2/paint.o build/v2/synth.o build/v2/qpu20.o
+gcc $CFLAGS -c src/blobs_media.S -o build/v2/blobs_media.o
 ld -T src/linker.ld -o build/v2/kernel.elf build/v2/entry.o build/v2/kernel.o build/v2/base.o build/v2/gui.o build/v2/net.o build/v2/disk.o build/v2/ai.o build/v2/ai_core.o build/v2/media.o build/v2/blobs.o build/v2/blobs_media.o build/v2/crypto.o build/v2/httpd.o build/v2/httpd_os_glue.o build/v2/sched.o build/v2/elf_loader.o build/v2/fb.o build/v2/snake.o build/v2/calc.o build/v2/paint.o build/v2/synth.o build/v2/qpu20.o
 objcopy -O binary build/v2/kernel.elf build/v2/kernel.bin
 KSIZE=$(stat -c%s build/v2/kernel.bin)
@@ -33,4 +33,5 @@ cat build/v2/boot.bin build/v2/kernel.bin > build/v2/boot.img
 python3 tools/mkiso.py build/v2/boot.img build/aios-v2.iso README-AI-V2.md build/AIWEIGHTS
 [ -f build/state-v2.img ] || python3 tools/seed_state_v2.py
 ls -l build/aios-v2.iso build/v2/boot.img build/v2/kernel.bin build/state-v2.img
-sha256sum build/aios-v2.iso build/v2/kernel.bin build/state-v2.img build/aios-v1.iso
+sha256sum build/aios-v2.iso build/v2/kernel.bin build/state-v2.img
+[ ! -f build/aios-v1.iso ] || sha256sum build/aios-v1.iso

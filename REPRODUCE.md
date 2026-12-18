@@ -27,3 +27,21 @@ snapshot push route (UTF-8 only) carries them losslessly.
 `python3 tools/restore_binaries.py` (hashes), then site tests:
 `node site/keyboard-test.mjs`, `node site/guest-terminal-test.mjs`,
 `node site/llm-test.mjs` (paths per test harness).
+
+## Canonical release/build matrix (v20)
+| Track | Canonical source | Artifact | Proof |
+|---|---|---|---|
+| Live site/VM v20 | `site/` + `site/wasm-track/vcomputer.c` | newmanventures.io, SW `aios-v20` | deploy receipt 18 Dec 2026; phone UNVERIFIED |
+| Guest OS | `src/` via `./build-v2.sh` | `build/v2/boot.img`, `build/aios-v2.iso`, `build/state-v2.img` | CI build; exact binaries in `binaries/` |
+| Exact VM binaries | `binaries/` base64 parts + `MANIFEST.json` | guest/state/WASM/snapshot/icons/weights/ISO | `tools/restore_binaries.py` SHA-256 |
+| Python emulator | `vcomputer/` | correctness reference | shared boot tests vs WASM: UNVERIFIED |
+| Cloudflare DO session | `cloud/cloudflare-compute/` | prototype, not deployed | restore=disk cold-boot; CPU-state export absent |
+| Models | `ai-core*/`, `models/`, `site/open-weights/` | SmolLM2 lazy pinned; Qwen adapter Drive | benchmark UNVERIFIED |
+Older v1/v2/ledger docs are historical; this file + README "Latest" win on conflict.
+Tests: `python3 tools/run_tests.py` (portable) / `--build` (guest build).
+Toolchain: `TOOLCHAIN.md`. Assets: `tools/make_asset_manifest.py` ->
+`site/asset-manifest.json`; `?h=<sha256prefix>` URLs are immutable-cached,
+HTML/SW revalidate. WASM loader: streaming compile + buffered fallback.
+`site/vm-worker.js` is opt-in off-main-thread execution, browser/phone UNVERIFIED;
+default remains main-thread. Large artifacts belong in static/R2 hosting,
+not base64 KV (migration not deployed).

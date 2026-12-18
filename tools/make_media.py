@@ -5,8 +5,8 @@ and an MJPEG clip (custom container: 'AIOSMJ1' + w,h,fps,count + frame
 lengths + JPEG frames). Outputs build/media/*."""
 import os, math, random, struct
 from PIL import Image, ImageDraw, ImageFilter
-ROOT = os.path.expanduser('~/workspace/ai-os')
-OUT = ROOT + '/build/media'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'build', 'media')
 os.makedirs(OUT, exist_ok=True)
 random.seed(20261217)
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 import subprocess,os,time,select,socket,sys
-Q=os.path.expanduser('~/workspace/tools/qemu-root/usr/bin/qemu-system-x86_64')
-env=dict(os.environ); r=os.path.expanduser('~/workspace/tools/qemu-root'); env['LD_LIBRARY_PATH']=r+'/usr/lib/x86_64-linux-gnu:'+r+'/lib/x86_64-linux-gnu'; env['QEMU_MODULE_DIR']=r+'/usr/lib/x86_64-linux-gnu/qemu'
-root=os.path.expanduser('~/workspace/tools/qemu-root')
+Q=os.path.join(os.environ.get('AIOS_QEMU_ROOT', os.path.expanduser('~/workspace/tools/qemu-root')),'usr/bin/qemu-system-x86_64')
+env=dict(os.environ); r=os.environ.get('AIOS_QEMU_ROOT', os.path.expanduser('~/workspace/tools/qemu-root')); env['LD_LIBRARY_PATH']=r+'/usr/lib/x86_64-linux-gnu:'+r+'/lib/x86_64-linux-gnu'; env['QEMU_MODULE_DIR']=r+'/usr/lib/x86_64-linux-gnu/qemu'
+root=os.environ.get('AIOS_QEMU_ROOT', os.path.expanduser('~/workspace/tools/qemu-root'))
 mon='/tmp/aios-mon.sock'
 try: os.unlink(mon)
 except: pass
-p=subprocess.Popen([Q,'-m','128','-cdrom',os.path.expanduser('~/workspace/ai-os/build/aios-v0.iso'),
+p=subprocess.Popen([Q,'-m','128','-cdrom',os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'build','aios-v0.iso'),
  '-nic','none','-serial','stdio','-display','none','-monitor',f'unix:{mon},server,nowait',
  '-L',root+'/usr/share/qemu','-L',root+'/usr/share/seabios'],
  stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=env)
@@ -30,7 +30,7 @@ except Exception as e: print('screendump error',e)
 p.stdin.write(b'halt\n'); p.stdin.flush(); drain(1)
 p.terminate()
 txt=out.decode(errors='replace')
-open(os.path.expanduser('~/workspace/ai-os/build/boot-log.txt'),'w').write(txt)
+open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'build','boot-log.txt'),'w').write(txt)
 print(txt)
 print('---CHECKS---')
 for k in ['AIOS v0 BOOT','READY','GUI desktop 800x600','measured state=0xa','6*7+10 = 52','LEDGER seq=','AI-CORE>']:

@@ -4,11 +4,11 @@ palette -> maximised -> clean desktop. QEMU monitor screendump."""
 import subprocess, os, time, select, socket, threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from PIL import Image
-ROOT = os.path.expanduser('~/workspace/ai-os')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = ROOT + '/screenshots-v2'
 os.makedirs(OUT, exist_ok=True)
-Q = os.path.expanduser('~/workspace/tools/qemu-root/usr/bin/qemu-system-x86_64')
-r = os.path.expanduser('~/workspace/tools/qemu-root')
+Q = os.path.join(os.environ.get('AIOS_QEMU_ROOT', os.path.expanduser('~/workspace/tools/qemu-root')),'usr/bin/qemu-system-x86_64')
+r = os.environ.get('AIOS_QEMU_ROOT', os.path.expanduser('~/workspace/tools/qemu-root'))
 env = dict(os.environ)
 env['LD_LIBRARY_PATH'] = r + '/usr/lib/x86_64-linux-gnu:' + r + '/lib/x86_64-linux-gnu'
 env['QEMU_MODULE_DIR'] = r + '/usr/lib/x86_64-linux-gnu/qemu'

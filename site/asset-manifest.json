@@ -1,0 +1,51 @@
+{
+ "assets": {
+  "/aios-terminal.js": {
+   "bytes": 37626,
+   "sha256": "6c7dc1a90682984ffcd7bf10740d7f5522b76a5571e237071982296b5947fe01",
+   "url": "/aios-terminal.js?h=6c7dc1a90682984f"
+  },
+  "/index.html": {
+   "bytes": 38839,
+   "sha256": "e006ede2e5e96ec02b455054156a11323a6907a08f24251b54a800e40f369ed5",
+   "url": "/index.html?h=e006ede2e5e96ec0"
+  },
+  "/manifest.webmanifest": {
+   "bytes": 525,
+   "sha256": "bde960c635de1f668b78669d6c2986399a4e04e92864c2413f980d84952e210d",
+   "url": "/manifest.webmanifest?h=bde960c635de1f66"
+  },
+  "/snapshot.js": {
+   "bytes": 6474,
+   "sha256": "d7afaa1e43eb078008dcf1c6f4114e768afe25127d29704d4f68fab4234f2199",
+   "url": "/snapshot.js?h=d7afaa1e43eb0780"
+  },
+  "/sw.js": {
+   "bytes": 2156,
+   "sha256": "d0b837b5a3ed1f89f7746446373e1f410600cad2a0895119332212e503f1cba1",
+   "url": "/sw.js?h=d0b837b5a3ed1f89"
+  },
+  "/vcomputer-wasm.js": {
+   "bytes": 3369,
+   "sha256": "602404f738412774912795efc6637d7f70671813d770c67eabf58eaa2369ff19",
+   "url": "/vcomputer-wasm.js?h=602404f738412774"
+  },
+  "/vcomputer.js": {
+   "bytes": 73657,
+   "sha256": "e20f41a2eae107a7e78555ca5965ba21887e577c3150bf05e54987e1ba1149ea",
+   "url": "/vcomputer.js?h=e20f41a2eae107a7"
+  },
+  "/vgpu2.js": {
+   "bytes": 1940,
+   "sha256": "33ebf40a256f7218049b19c2da60999e5b91342ba174cb59c629ff49767a499f",
+   "url": "/vgpu2.js?h=33ebf40a256f7218"
+  },
+  "/vm-worker.js": {
+   "bytes": 1634,
+   "sha256": "598e0f29d187641061b9d42ad50334c504266050cebd4121945f45f44780a4da",
+   "url": "/vm-worker.js?h=598e0f29d1876410"
+  }
+ },
+ "cache": "immutable when ?h matches sha256 prefix; HTML/SW revalidate",
+ "version": "aios-v20"
+}
