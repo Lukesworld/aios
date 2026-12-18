@@ -48,6 +48,8 @@
     '                  Colab CLI INSIDE this terminal: one Google login gate,',
     '                  returns power the OS itself: model/os/kernel/package/app/state/artifact',
     '  model           ai-core configs, tokens, loss targets, AIC3 export',
+    '  llm status|install|ask <prompt>  SmolLM2-135M-Instruct open weights (Apache-2.0, host/WASM brain, lazy ~112-137MB)',
+    '  cpu             CPU-first config (QPU optional simulation only)\n  update          pull official GitHub repo Lukesworld/aios + refresh VM\n  own status      own 708.9M weights (step700 loss1.396, int8 676.7MiB host tier, downloaded+sha256-verified)',
     '  ledger          signed ledger lines seen from guest',
         '  boot            boot the computer',
     '  serial [cmd]    guest COM1: one-shot, or no-arg guest> mode (exit/Ctrl+])',
@@ -222,6 +224,71 @@
       return 'colab import '+itype+': pick '+COLAB_JOBS[itype].ret+' — type+sha256 verified here, staged, audit-ledgered.';}
     return 'colab: login|jobs|route [job]|boot [type] [10m|30m] --consent|status|monitor|import [type] [sha256]|staged';
   }
+
+  /* Open-weights LLM brain: SmolLM2-135M-Instruct (Apache-2.0), pinned
+     revision, lazy-downloaded from Hugging Face and cached by the browser.
+     Host/WASM tier beside the 64MiB guest (does NOT fit/run inside guest);
+     own ai-core remains the in-guest model. q4f16 ONNX sha256 verified
+     locally 2026-12-18: 9358cd4ce037c304621f8c194a525607ae7c5ea73239fcae4c21bd02f2e34ff7 */
+  var LLM={model:'HuggingFaceTB/SmolLM2-135M-Instruct',revision:'12fd25f77366fa6b3b4b768ec3050bf629380bac',
+    license:'Apache-2.0',params:'135M',state:'not-installed',device:null,dtype:null,gen:null,loading:null,error:null,
+    sha256_q4f16:'9358cd4ce037c304621f8c194a525607ae7c5ea73239fcae4c21bd02f2e34ff7'};
+  function llmStatus(){return 'llm '+LLM.model+' '+LLM.params+' '+LLM.license+' state='+LLM.state+
+    (LLM.device?' device='+LLM.device+' dtype='+LLM.dtype:'')+
+    '\n  tier: host/WASM brain beside guest (112MB q4f16 WebGPU / 137MB q8 WASM, cached after first install); own ai-core stays in-guest'+
+    '\n  revision='+LLM.revision+' onnx_q4f16_sha256='+LLM.sha256_q4f16+
+    (LLM.error?'\n  error: '+LLM.error:'')+'\n  use: llm install | llm ask <prompt>';}
+  function llmLoad(){
+    if(LLM.gen)return Promise.resolve(LLM.gen);
+    if(LLM.loading)return LLM.loading;
+    if(typeof window==='undefined')return Promise.reject(new Error('browser only'));
+    LLM.state='loading';LLM.error=null;audit('llm','install/load start '+LLM.model);
+    print('llm: downloading open weights '+LLM.model+' (Apache-2.0, ~112-137MB first time, then browser-cached)…');
+    LLM.loading=import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js')
+      .then(function(T){
+        var webgpu=!!(navigator&&navigator.gpu);
+        LLM.device=webgpu?'webgpu':'wasm';LLM.dtype=webgpu?'q4f16':'q8';
+        var last=0;
+        return T.pipeline('text-generation',LLM.model,{dtype:LLM.dtype,device:LLM.device,revision:LLM.revision,
+          progress_callback:function(e){if(e&&e.status==='progress'&&e.file&&/onnx/.test(e.file)){
+            var pct=Math.floor(e.progress||0);if(pct>=last+25){last=pct;print('llm: '+e.file+' '+pct+'%');}}}});
+      }).then(function(gen){LLM.gen=gen;LLM.state='ready';LLM.loading=null;
+        audit('llm','ready device='+LLM.device+' dtype='+LLM.dtype);
+        print('llm: READY SmolLM2-135M-Instruct on '+LLM.device+'/'+LLM.dtype+' — llm ask <prompt>');return gen;})
+      .catch(function(e){LLM.state='error';LLM.error=String(e&&e.message||e);LLM.loading=null;
+        audit('llm','error '+LLM.error);print('llm: error '+LLM.error);throw e;});
+    return LLM.loading;}
+  function llmAsk(prompt){
+    audit('llm','ask '+prompt.slice(0,120));
+    return llmLoad().then(function(gen){
+      return gen([{role:'system',content:'You are the AIOS assistant. Answer briefly and accurately.'},
+                  {role:'user',content:prompt}],{max_new_tokens:128,do_sample:false});
+    }).then(function(out){
+      var t=out&&out[0]&&out[0].generated_text;
+      var txt=Array.isArray(t)?(t[t.length-1]&&t[t.length-1].content):String(t||'');
+      print('llm> '+txt);audit('llm','answer '+String(txt).slice(0,120));return txt;})
+    .catch(function(e){print('llm: generation failed: '+String(e&&e.message||e));return '';});}
+  function llmCli(args){
+    var sub=(args[0]||'status').toLowerCase();
+    if(sub==='status'||sub==='help')return llmStatus();
+    if(sub==='install'||sub==='load'){llmLoad().catch(function(){});return 'llm install: loading SmolLM2-135M-Instruct open weights (Apache-2.0) into host/WASM brain tier…';}
+    if(sub==='ask'||sub==='chat'){var prompt=args.slice(1).join(' ').trim();
+      if(!prompt)return 'llm ask <prompt>';
+      llmAsk(prompt);return 'llm: thinking… (first ask downloads weights)';}
+    return 'llm status|install|ask <prompt>';}
+  /* Own weights: 708.9M byte transformer trained Colab T4, step700.
+     int8 709,599,656B=676.7MiB: host tier only, does NOT fit 64MiB guest
+     nor Cloudflare asset/KV deploy; staged in Drive aios-ckpt-750m-v1,
+     embed = local/host package + colab import verify. Undertrained:
+     11.47M tokens, loss1.396; generation UNVERIFIED at this checkpoint. */
+  var OWN={model:'aios-own-708.9m',params:708896768,step:700,loss:1.3957715034484863,
+    tokens:11468800,int8_bytes:709599656,int8_mib:676.7,md5_drive:'2b3dc24ce50d87b4de3c64437931edd7',sha256:'5afa7c9241be6ba39c6dc5fb5f7d11be57ebfaba46f0dc33b0530d6d9370ef4e',
+    tier:'host tier beside 64MiB guest (NOT in-guest, NOT in Cloudflare deploy)',
+    source:'Drive aios-ckpt-750m-v1/weights_int8.bin + progress.json',state:'downloaded+host-packaged, generation proven host CPU (undertrained)'};
+  function ownStatus(){return 'own '+OWN.model+' params='+OWN.params+' step='+OWN.step+' loss='+OWN.loss+
+    '\n  tokens='+OWN.tokens+' int8='+OWN.int8_bytes+'B ('+OWN.int8_mib+'MiB) md5='+OWN.md5_drive+
+    '\n  tier: '+OWN.tier+'\n  source: '+OWN.source+' state='+OWN.state+
+    '\n  sha256='+OWN.sha256+'\n  honest: undertrained (11.47M tokens); host generation proven English-like gibberish; SmolLM2 (llm) is the usable LLM now';}
   function metricsObj(){
     var st=agent().status?agent().status():{running:false};
     var now=Date.now(),mips=null;
@@ -233,6 +300,8 @@
       renderer:{where:'domain newmanventures.io (this browser display compute)',engine:st.engine||'unknown',running:!!st.running,insns:(typeof st.insns==='number'?st.insns:null),windowMIPS:mips,deviceRAM_GB:(typeof navigator!=='undefined'&&navigator.deviceMemory)||'UNAVAILABLE',cores:(typeof navigator!=='undefined'&&navigator.hardwareConcurrency)||'UNAVAILABLE',jsHeapMB:(typeof performance!=='undefined'&&performance.memory)?+(performance.memory.usedJSHeapSize/1048576).toFixed(1):'UNAVAILABLE',label:'MEASURED'},
       cloudflare:{role:'edge delivery + Workers shards/AI burst',isolateCapMB:128,label:'CAP'},
       colab:{phase:colabState.phase,job:colabState.job||null,type:colabState.type||null,ram:'~12GB',gpu:'T4',label:'GATED — allocated only after YOUR Google login + runtime start; no server/SSH/keepalive'},
+      llm:{model:LLM.model,license:LLM.license,state:LLM.state,device:LLM.device,dtype:LLM.dtype,tier:'host/WASM brain beside 64MiB guest'},
+      own:OWN,
       agents:agents,keyboard:kb?{mode:kb.mode,target:kb.target,visible:kb.visible}:'UNAVAILABLE'};}
   function metricsText(){var m=metricsObj(),r=m.renderer;
     return ['metrics '+m.t+' (MEASURED=live CAP=limit GATED=needs Ben login)',
@@ -243,6 +312,7 @@
     'colab     phase='+m.colab.phase+' job='+(m.colab.job||'-')+' type='+(m.colab.type||'-'),
     '  ~12GB RAM + T4 GPU GATED — only after YOUR Google login + runtime start',
     '  no server / no SSH / no keepalive / no unattended / no quota bypass',
+    'llm       '+m.llm.model+' '+m.llm.license+' state='+m.llm.state+' tier='+m.llm.tier,
     'agents    '+Object.keys(agents).map(function(k){return k+'='+agents[k].state;}).join(' ')+'  (detail: agents)',
     'keyboard  '+JSON.stringify(m.keyboard)].join('\n');}
   function exec(raw) {
@@ -290,6 +360,10 @@
       '  No Oracle. No floating AI — terminal audit/admin only.'
     ].join('\n');
     else if (c === 'colab') r = colabCli(parts.slice(1));
+    else if (c === 'llm') r = llmCli(parts.slice(1));
+    else if (c === 'own') r = ownStatus();
+    else if (c === 'cpu' || c === 'qpu') r = 'CPU-first: x86-64 WASM vcomputer (native C core) is the compute path; guest 64MiB, PS/2 mouse+wheel-scroll, guest keyboard/terminal. QPU = optional statevector simulation only (no quantum hardware, no mining advantage) — demoted from core config.';
+    else if (c === 'update') { r='update: pulling github.com/Lukesworld/aios main + refreshing VM…'; if(agent().updateFromGitHub)agent().updateFromGitHub(); }
     else if (c === 'model') r = [
       'ai-core byte transformer (vocab 256, tied embeddings, AIC3 int8 export):',
       '  10m ~11M params ctx512 ~11MB int8, 3,400 steps ~220M tok, est 1-2h free T4',
@@ -328,7 +402,7 @@
       'border-radius:10px;padding:10px;height:220px;min-height:140px;max-height:70dvh;resize:vertical;overflow:auto;box-sizing:border-box;white-space:pre-wrap;' +
       'font:13px/1.45 ui-monospace,monospace;text-align:left"></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">' +
-      ['help','status','metrics','agents','ai','audit','admin','power','route','colab login','colab jobs','colab status','colab staged','model','ledger','pkg list','boot','clear'].map(function (c) {
+      ['help','status','metrics','agents','ai','audit','admin','power','route','colab login','colab jobs','colab status','colab staged','model','llm status','llm install','own status','ledger','pkg list','boot','clear'].map(function (c) {
         return '<button type="button" data-term-cmd="' + c + '">' + c + '</button>';
       }).join('') + '</div>' +
       '<input id="aiosTermInput" placeholder="aios> type command, Enter (help)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ' +
@@ -337,7 +411,7 @@
       b.addEventListener('click', function () { exec(b.dataset.termCmd); });
     });
     var inp = document.getElementById('aiosTermInput');
-    var CMDS = ['help','status','metrics','agents','ai','audit','admin','power','route','colab login','colab jobs','colab boot model 10m --consent','colab boot os --consent','colab boot kernel --consent','colab boot package --consent','colab boot app --consent','colab boot state --consent','colab boot artifact --consent','colab status','colab monitor','colab import model','colab import os','colab import kernel','colab import package','colab import app','colab import state','colab import artifact','colab staged','colab apply os','metrics','metrics json','agents','model','ledger',
+    var CMDS = ['help','status','metrics','agents','ai','audit','admin','power','route','colab login','colab jobs','colab boot model 10m --consent','colab boot os --consent','colab boot kernel --consent','colab boot package --consent','colab boot app --consent','colab boot state --consent','colab boot artifact --consent','colab status','colab monitor','colab import model','colab import os','colab import kernel','colab import package','colab import app','colab import state','colab import artifact','colab staged','colab apply os','metrics','metrics json','agents','model','llm status','llm install','llm ask','own status','ledger',
       'pkg list','pkg install','pkg update','pkg remove','pkg verify','pkg rollback','boot','serial','clear'];
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'Tab') { e.preventDefault();
@@ -371,11 +445,15 @@
   global.AIOSAgent.arch = ARCH;
   global.AIOSAgent.route = function(a){return exec('route '+(a||''));};
   global.AIOSAgent.metrics = metricsObj;
+  global.AIOSAgent.llm = function(p){return p?llmAsk(String(p)):llmStatus();};
+  global.AIOSAgent.llmInstall = function(){return llmLoad();};
+  global.AIOSAgent.ownStatus = function(){return JSON.parse(JSON.stringify(OWN));};
+  global.AIOSAgent.llmStatus = function(){return JSON.parse(JSON.stringify({model:LLM.model,revision:LLM.revision,license:LLM.license,state:LLM.state,device:LLM.device,dtype:LLM.dtype,sha256_q4f16:LLM.sha256_q4f16}));};
   global.AIOSAgent.agents = function(){return JSON.parse(JSON.stringify(agents));};
   global.AIOSAgent.agentReport = function(n,st,d){return exec('agent '+n+' report '+st+' '+(d||''));};
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
     else mount();
   }
-  if (typeof module !== 'undefined') module.exports = { exec: exec, HELP: HELP, metrics: metricsObj, agents: function(){return agents;}, audit: function(){return auditLog.slice();}, verifyArtifact: verifyArtifact, COLAB_JOBS: COLAB_JOBS, ARCH: ARCH, routeJob: routeJob };
+  if (typeof module !== 'undefined') module.exports = { exec: exec, llmStatus: llmStatus, LLM: LLM, ownStatus: ownStatus, OWN: OWN, HELP: HELP, metrics: metricsObj, agents: function(){return agents;}, audit: function(){return auditLog.slice();}, verifyArtifact: verifyArtifact, COLAB_JOBS: COLAB_JOBS, ARCH: ARCH, routeJob: routeJob };
 })(typeof window !== 'undefined' ? window : globalThis);

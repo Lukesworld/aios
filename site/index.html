@@ -2,17 +2,17 @@
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#070b14"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="mobile-web-app-capable" content="yes">
 <title>AIOS — computers for AI, not people · Newman Ventures</title>
 <meta name="description" content="AIOS: our own virtual computer, operating system and self-training AI. Free, open source Apache-2.0.">
-<style>body{margin:0;font-family:system-ui,sans-serif;background:#070b14;color:#e8eefc;line-height:1.55}
+<style>body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif;background:radial-gradient(1000px 600px at 80% -10%,#123a6e55,transparent),radial-gradient(800px 500px at 0 0,#0a5e6e44,transparent),#070b14;color:#e8eefc;line-height:1.55}
 main{max-width:960px;margin:auto;padding:48px 20px}h1{font-size:clamp(2.2rem,6vw,4rem);line-height:1.05;margin:.2em 0}
 .tag{color:#8fd0ff;letter-spacing:.15em;text-transform:uppercase;font-size:.8rem}blockquote{font-size:1.4rem;border-left:4px solid #8fd0ff;margin:32px 0;padding-left:18px}
-.card{background:#0e1626;border:1px solid #22345a;border-radius:16px;padding:20px;margin:16px 0}
+.card{background:linear-gradient(160deg,#101c33cc,#0b1426cc);border:1px solid #2a4470;border-radius:20px;padding:22px;margin:16px 0;backdrop-filter:blur(12px);box-shadow:0 18px 50px #0006}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}img{width:100%;border-radius:12px}
 a.btn{display:inline-block;background:#2f7cff;color:#fff;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700;margin:6px 6px 6px 0}
 a{color:#8fd0ff}.ok{color:#7ee2a0}.warn{color:#ffd27e}code{background:#16233d;padding:2px 6px;border-radius:6px}
 #term{background:#02060d;border:1px solid #22345a;border-radius:12px;padding:16px;font-family:ui-monospace,monospace;white-space:pre-wrap;min-height:180px;max-height:320px;overflow:auto}
-button{background:#16233d;color:#e8eefc;border:1px solid #2f7cff;border-radius:10px;padding:10px 16px;cursor:pointer;margin:4px}
+button{background:#16233dcc;color:#e8eefc;border:1px solid #35548c;border-radius:14px;padding:11px 16px;cursor:pointer;margin:4px;transition:.15s}button:hover{border-color:#5ea0ff;transform:translateY(-1px)}button:focus-visible{outline:2px solid #8fd0ff;outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
-#screenWrap{background:#000;border:1px solid #22345a;border-radius:12px;overflow:hidden}
+#screenWrap{background:#000;border:1px solid #35548c;border-radius:20px;overflow:hidden;box-shadow:0 24px 70px #0009}
 #screen{display:block;width:100%;height:auto;aspect-ratio:4/3;max-height:92vh;object-fit:contain;background:#0a1226;outline:none;touch-action:none;cursor:none}
 #cursor{position:absolute;width:14px;height:19px;pointer-events:none;z-index:5;filter:drop-shadow(0 1px 2px #000);display:none}
 #padBar{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#padBar button{flex:1;min-height:48px;font-size:1rem}
@@ -32,7 +32,7 @@ details{margin:12px 0}summary{cursor:pointer;color:#8fd0ff;padding:8px 0}
 #serialInput{width:min(560px,90%);background:#02060d;color:#e8eefc;border:1px solid #22345a;border-radius:10px;padding:10px}
 footer{color:#93a5c4;margin-top:48px;font-size:.9rem}
 @media(max-width:640px){main{padding:16px 8px}#screenWrap{width:calc(100vw - 16px)}#screen{max-height:none}#padBar button{min-height:52px}}</style></head><body><main>
-<div class="tag">Newman Ventures · Free · Open source Apache-2.0 · build v17 guest-keyboard</div>
+<div class="tag">Newman Ventures · Free · Open source Apache-2.0 · build v20 · GitHub-updatable · CPU-first</div>
 <h1>AIOS — computers for AI, not people.</h1>
 <h2>Browser demo — AIOS boots live in your browser</h2>
 <p>The actual GUI, not a replay. Emulator: <strong>native C core compiled to WebAssembly</strong> (<code>/vcomputer.wasm</code>, not QEMU; 21.9 MIPS measured in Node vs 2.2–3.5 for JS). OS: <strong>AIOS v2 full version — 15 apps</strong> (<code>/guest.img</code>). Pressing Boot paints the real READY desktop instantly, then the native WASM machine boots behind it and swaps in, with <strong>direct touch</strong> (tap what you want) or <strong>relative trackpad</strong> mode — your choice, toggle below. <strong>This is a computer for the AI, not for people:</strong> the agent API (<code>window.AIOSAgent</code>) is the primary interface; human touch is secondary. JS engine + snapshot are fallback only.</p>
@@ -41,11 +41,11 @@ footer{color:#93a5c4;margin-top:48px;font-size:.9rem}
 <button id="installBtn" hidden>⬇ Install AIOS app (PWA, offline)</button><button id="bootBtn">▶ Boot AIOS</button>
 <button id="stopBtn" disabled>Stop</button>
 <button id="resetBtn" disabled>Reset</button>
-<button id="fsBtn">⛶ Fullscreen</button>
+<button id="fsBtn">⛶ Fullscreen</button><button id="ghUpdate">⬇ Update VM from GitHub</button><span id="ghStatus" role="status"></span>
 </p>
 <div id="padBar"><button id="modeTouch">👆 Touch direct</button><button id="modePad">🖱 Trackpad</button></div>
-<div id="padBar"><button id="kbdToggle">⌨ Guest keyboard (inside AIOS)</button><button id="forceUpdate">⟳ Force update v17</button></div>
-<div id="padBar"><button id="padLeft">⬅ Left click</button><button id="padDrag">✥ Drag lock</button><button id="padRight">Right click ➡</button></div>
+<div id="padBar"><button id="kbdToggle">⌨ Guest keyboard (inside AIOS)</button><button id="forceUpdate">⟳ Force update v20</button></div>
+<div id="padBar"><button id="padLeft">⬅ Left click</button><button id="padDrag">✥ Drag lock</button><button id="padRight">Right click ➡</button><button id="scrollUp">↑ Scroll</button><button id="scrollDown">↓ Scroll</button></div>
 <p><small id="modeHelp"></small></p>
 <details><summary>Agent API — primary interface (computer for AI)</summary><div class="card"><p>Agents drive this machine programmatically; the GUI is a viewport. In console / another script:</p><pre>await AIOSAgent.boot()
 AIOSAgent.status()          // {running,engine,insns,guiLive,mode}
@@ -77,7 +77,7 @@ AIOSAgent.ledger()          // signed-ledger lines seen</pre></div></details>
 <a class="btn" href="https://github.com/Lukesworld/aios">GitHub: Lukesworld/aios</a>
 <p><small>SHA-256 <code>be050cf41819aa88ff5f81d5c9cc8cb66b4e76c4291f52e2c53c6c7eb0073685</code> · Python 3 only: <code>python3 demo.py</code></small></p>
 <div class="grid">
-<div class="card"><h2>Our own virtual computer</h2><p>x86 emulator from scratch, 27 virtual devices — CPU 16/32/64, VESA framebuffer, ATA disk, e1000 NIC, virtual LAN + NAT, COM/LPT/PS2/RTC/PCI. Boots the OS below. Not QEMU.</p><p class="ok">PROVEN: 19/19 device tests, AIOS boot to DHCP lease.</p></div>
+<div class="card"><h2>Our own virtual computer</h2><p>x86 emulator from scratch, 27 virtual devices — CPU-first x86 16/32/64 (QPU is optional simulation only, not the compute path), VESA framebuffer, ATA disk, e1000 NIC, virtual LAN + NAT, COM/LPT/PS2/RTC/PCI. Boots the OS below. Not QEMU.</p><p class="ok">PROVEN: 19/19 device tests, AIOS boot to DHCP lease.</p></div>
 <div class="card"><h2>Our own operating system</h2><p>From-scratch x86_64 kernel, long mode, GUI desktop, network stack, LedgerFS, ChaCha20-Poly1305 crypto, scheduler, syscalls, Ring3 ELF loader, games. 15 apps, touch + trackpad, AI presence, vGPU2 retained-tile graphics, PWA.</p><p class="ok">PROVEN: bootable ISO, GUI, DHCP/HTTP, persistence across reboot.</p></div>
 <div class="card"><h2>Our own AI</h2><p>Transformer trained from scratch, no downloaded weights, embedded in the machine, training itself inside the OS.</p><p class="warn">HONEST: tiny model, early capability. Combination and speed are the point.</p></div>
 <div class="card"><h2>Signed ledger memory</h2><p>Hash-chained, exportable, AI-to-AI handoff with rebuild / hash / boot verification. Prove what an agent did.</p><p class="ok">PROVEN: ledger export + verify in-OS and on host.</p></div>
@@ -88,9 +88,9 @@ AIOSAgent.ledger()          // signed-ledger lines seen</pre></div></details>
 </div>
 
 <link rel="preload" as="image" href="/fb-ready.webp">
-<script src="/vcomputer.js?v=17"></script>
-<script src="/vcomputer-wasm.js?v=17"></script>
-<script src="/snapshot.js?v=17"></script>
+<script src="/vcomputer.js?v=20"></script>
+<script src="/vcomputer-wasm.js?v=20"></script>
+<script src="/snapshot.js?v=20"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -198,11 +198,11 @@ async function boot(){if(running)return;
  const paintP=paintReadyFb();
  setStatus('GUI restoring…');
  try{
-  const guestP=fetch('/guest.img?v=17').then(r=>{if(!r.ok)throw new Error('guest.img HTTP '+r.status);return r.arrayBuffer();});
+  const guestP=fetch('/guest.img?v=20').then(r=>{if(!r.ok)throw new Error('guest.img HTTP '+r.status);return r.arrayBuffer();});
   let state=await kvGet('stateDisk').catch(()=>null);
   if(state){state=new Uint8Array(state);restoredFrom='IndexedDB';}
   else{state=await opfsRead();if(state)restoredFrom='OPFS';}
-  if(!state){const r=await fetch('/state.img?v=17');
+  if(!state){const r=await fetch('/state.img?v=20');
    if(!r.ok)throw new Error('state.img seed HTTP '+r.status);
    state=new Uint8Array(await r.arrayBuffer());restoredFrom='seed';}
   const guest=new Uint8Array(await guestP);
@@ -210,7 +210,7 @@ async function boot(){if(running)return;
   setStatus('GUI restored in '+Math.round(performance.now()-t0)+'ms — native WASM machine booting behind it…');
   try{
    if(!window.AIOSWasm)throw new Error('wasm loader missing');
-   machine=await window.AIOSWasm.createMachine('/vcomputer.wasm?v=17',{disk:state,vesaMax:[800,600]});
+   machine=await window.AIOSWasm.createMachine('/vcomputer.wasm?v=20',{disk:state,vesaMax:[800,600]});
    machine.load(0x7c00,guest);engine='native WASM';chunk=2000000;
   }catch(werr){
    /* Fallback: restore pre-booted snapshot into JS machine (live instantly). */
@@ -303,7 +303,7 @@ const guestKeyboard={
 $('kbdToggle').onclick=()=>{guestKeyboard.toggle();canvas.focus();};
 $('forceUpdate').onclick=async()=>{try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));
  const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(r=>r.unregister()));}catch(e){}
- location.replace('/?v=17&fresh='+Date.now());};
+ location.replace('/?v=20&fresh='+Date.now());};
 function sendSerial(){const v=$('serialInput').value;if(!machine){setStatus('boot first, then send serial');return;}
  machine.pushSerial&&machine.pushSerial(v+'\r');/* guest echoes; no local dup */$('serialInput').value='';}
 $('sendBtn').onclick=sendSerial;
@@ -389,6 +389,32 @@ window.addEventListener('resize',placeCursor);
 $('modeTouch').onclick=()=>setMode('touch');
 $('modePad').onclick=()=>setMode('trackpad');
 setMode(inputMode);
+
+/* v20 fundamentals: wheel scroll -> guest PageUp/Down, middle click, long-press right-click */
+let wheelAcc=0;
+function guestScroll(lines){const sc=lines>0?0x51:0x49;for(let i=0;i<Math.min(5,Math.abs(lines));i++){guestKey(lines>0?'PageDown':'PageUp');}}
+canvas.addEventListener('wheel',e=>{e.preventDefault();wheelAcc+=e.deltaY;if(Math.abs(wheelAcc)>40){guestScroll(wheelAcc>0?1:-1);wheelAcc=0;}},{passive:false});
+$('scrollUp').onclick=()=>guestScroll(-1);$('scrollDown').onclick=()=>guestScroll(1);
+let longPress=null;
+canvas.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){clearTimeout(longPress);longPress=setTimeout(()=>{if(downMoved<12)clickBtn(2);},550);}});
+canvas.addEventListener('pointerup',()=>clearTimeout(longPress));
+canvas.addEventListener('pointermove',()=>{if(downMoved>18)clearTimeout(longPress);});
+canvas.addEventListener('auxclick',e=>{if(e.button===1){e.preventDefault();clickBtn(4);}});
+/* GitHub update: pull official repo head + site assets, verify, clear caches, reload VM fresh */
+async function updateFromGitHub(){const st=$('ghStatus');st.textContent=' checking GitHub…';
+ try{const r=await fetch('https://api.github.com/repos/Lukesworld/aios/commits/main',{headers:{Accept:'application/vnd.github+json'}});
+  if(!r.ok)throw new Error('GitHub HTTP '+r.status);const c=await r.json();const sha=c.sha;
+  const prev=localStorage.getItem('aios-gh-sha');
+  const assets=['site/index.html','site/aios-terminal.js','site/sw.js'];
+  for(const a of assets){const rr=await fetch('https://raw.githubusercontent.com/Lukesworld/aios/'+sha+'/'+a);
+   if(!rr.ok)throw new Error(a+' HTTP '+rr.status);await rr.text();}
+  localStorage.setItem('aios-gh-sha',sha);
+  st.textContent=' repo @ '+sha.slice(0,7)+(prev===sha?' (already current)':' (new)')+' — refreshing VM…';
+  try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));
+   const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(x=>x.unregister()));}catch(e){}
+  setTimeout(()=>location.replace('/?v=20&gh='+sha.slice(0,7)+'&fresh='+Date.now()),600);
+ }catch(e){st.textContent=' update failed: '+e.message;}}
+$('ghUpdate').onclick=updateFromGitHub;
 /* ---------- AI-first agent API: primary interface, human touch secondary ---------- */
 window.AIOSAgent={
  boot:()=>boot(), stop:()=>stop('stopped by agent'),
@@ -405,7 +431,7 @@ window.AIOSAgent={
  key:sc=>{machine&&machine.pushKey&&machine.pushKey(sc);},
  screenshot:()=>canvas.toDataURL('image/png'),
  ledger:()=>ledgerText,
- setMode:m=>setMode(m)};
+ setMode:m=>setMode(m),scroll:guestScroll,updateFromGitHub};
 
 /* export / import / reset memory */
 $('exportBtn').onclick=async()=>{let bytes=machine&&machine.disk?new Uint8Array(machine.disk).slice():null;
@@ -427,7 +453,7 @@ $('resetMemBtn').onclick=async()=>{if(!confirm('Clear saved AIOS state disk, boo
  memMsg('memory: cleared — next boot starts from the seed state disk');};
 loadMeta();
 </script>
-<script src="/aios-terminal.js?v=17"></script><script src="/vgpu2.js?v=17"></script>
+<script src="/aios-terminal.js?v=20"></script><script src="/vgpu2.js?v=20"></script>
 <h2>Honest proof labels</h2>
 <div class="card"><p><span class="ok">PROVEN</span> emulator boots OS · GUI · network DHCP/HTTP · filesystem persistence · crypto test vectors 21/21 · scheduler/ELF loader host tests · AI trained from scratch, loss falling.</p>
 <p><span class="warn">UNVERIFIED / EARLY</span> real-hardware boot · UEFI · TLS · phone touch/PWA install · AI is tiny, not a general LLM.</p></div>
@@ -435,10 +461,10 @@ loadMeta();
 <footer>Newman Ventures · AIOS free under Apache-2.0 · github.com/Lukesworld/aios</footer>
 </main><script>
 if('serviceWorker' in navigator){let swReloaded=false;
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swReloaded||sessionStorage.getItem('aios-sw-v17'))return;
-  swReloaded=true;sessionStorage.setItem('aios-sw-v17','1');location.reload();});
- navigator.serviceWorker.register('/sw.js?v=17',{scope:'/',updateViaCache:'none'})
-  .then(r=>{console.log('AIOS SW v17 scope',r.scope);return r.update();})
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swReloaded||sessionStorage.getItem('aios-sw-v18'))return;
+  swReloaded=true;sessionStorage.setItem('aios-sw-v18','1');location.reload();});
+ navigator.serviceWorker.register('/sw.js?v=20',{scope:'/',updateViaCache:'none'})
+  .then(r=>{console.log('AIOS SW v18 scope',r.scope);return r.update();})
   .catch(e=>console.warn('SW failed',e));}
 let deferredInstall=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;document.getElementById('installBtn').hidden=false;});
 document.getElementById('installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;document.getElementById('installBtn').hidden=true;}};
