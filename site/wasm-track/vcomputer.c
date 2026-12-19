@@ -144,22 +144,36 @@ static inline __attribute__((always_inline)) void wr(uint64_t addr,uint64_t val,
 static uint32_t nic_read(uint32_t off,int n);
 static void nic_write(uint32_t off,uint32_t val,int n);
 
+/* Fixed-size little-endian transfers: compilers can lower these to native
+ * unaligned loads/stores or WASM memory instructions. Avoid the generic
+ * volatile memcpy loop for scalar guest accesses. */
+static inline __attribute__((always_inline)) uint64_t vc_load_le(const uint8_t *p,int n){
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+  if(n==2){uint16_t v; __builtin_memcpy(&v,p,2); return v;}
+  if(n==4){uint32_t v; __builtin_memcpy(&v,p,4); return v;}
+  if(n==8){uint64_t v; __builtin_memcpy(&v,p,8); return v;}
+#endif
+  if(n==1)return p[0];
+  uint64_t v=0; for(int i=n-1;i>=0;i--)v=(v<<8)|p[i]; return v;
+}
+static inline __attribute__((always_inline)) void vc_store_le(uint8_t *p,uint64_t v,int n){
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+  if(n==2){uint16_t x=(uint16_t)v; __builtin_memcpy(p,&x,2); return;}
+  if(n==4){uint32_t x=(uint32_t)v; __builtin_memcpy(p,&x,4); return;}
+  if(n==8){__builtin_memcpy(p,&v,8); return;}
+#endif
+  if(n==1){p[0]=(uint8_t)v;return;}
+  for(int i=0;i<n;i++){p[i]=(uint8_t)v;v>>=8;}
+}
 static inline __attribute__((always_inline)) uint64_t rd(uint64_t addr,int n){
-  if(addr+(uint64_t)n<=RAM_SIZE){
+  if(n<1||n>8||addr>UINT64_MAX-(uint64_t)(n-1))return 0;
+  if(addr<=RAM_SIZE-(uint64_t)n){
     const uint8_t*r=ram+addr;
-    if(n==1)return r[0];
-    if(n==2)return r[0]|(r[1]<<8);
-    if(n==4)return (uint32_t)r[0]|(r[1]<<8)|(r[2]<<16)|((uint32_t)r[3]<<24);
-    if(n==8){ uint64_t v; memcpy(&v,r,8); return v; }
-    uint64_t v=0; for(int i=n-1;i>=0;i--)v=(v<<8)|r[i]; return v;
+    return vc_load_le(r,n);
   }
-  if(addr>=FB_ADDR && addr+(uint64_t)n<=FB_ADDR+sizeof(fb)){
+  if(addr>=FB_ADDR && addr-FB_ADDR<=sizeof(fb)-(uint64_t)n){
     const uint8_t*r=fb+(addr-FB_ADDR);
-    if(n==1)return r[0];
-    if(n==2)return r[0]|(r[1]<<8);
-    if(n==4)return (uint32_t)r[0]|(r[1]<<8)|(r[2]<<16)|((uint32_t)r[3]<<24);
-    if(n==8){ uint64_t v; memcpy(&v,r,8); return v; }
-    uint64_t v=0; for(int i=n-1;i>=0;i--)v=(v<<8)|r[i]; return v;
+    return vc_load_le(r,n);
   }
   if(addr>=E1000_BAR && addr<E1000_BAR+0x20000) return nic_read((uint32_t)(addr-E1000_BAR),n);
   if(addr>=0xFEE00000ULL && addr<0xFEE01000ULL)
@@ -175,19 +189,14 @@ static inline __attribute__((always_inline)) uint64_t rd(uint64_t addr,int n){
   return v;
 }
 static inline __attribute__((always_inline)) void wr(uint64_t addr,uint64_t val,int n){
-  if(addr+(uint64_t)n<=RAM_SIZE){
+  if(n<1||n>8||addr>UINT64_MAX-(uint64_t)(n-1))return;
+  if(addr<=RAM_SIZE-(uint64_t)n){
     uint8_t*r=ram+addr;
-    if(n==1){r[0]=(uint8_t)val;return;}
-    if(n==2){r[0]=val;r[1]=val>>8;return;}
-    if(n==4){uint32_t v=(uint32_t)val; memcpy(r,&v,4); return;}
-    if(n==8){memcpy(r,&val,8);return;}
-    for(int i=0;i<n;i++){r[i]=(uint8_t)val;val>>=8;} return;
+    vc_store_le(r,val,n); return;
   }
-  if(addr>=FB_ADDR && addr+(uint64_t)n<=FB_ADDR+sizeof(fb)){
+  if(addr>=FB_ADDR && addr-FB_ADDR<=sizeof(fb)-(uint64_t)n){
     uint8_t*r=fb+(addr-FB_ADDR);
-    if(n==4){uint32_t v=(uint32_t)val; memcpy(r,&v,4); return;}
-    if(n==8){memcpy(r,&val,8);return;}
-    for(int i=0;i<n;i++){r[i]=(uint8_t)val;val>>=8;} return;
+    vc_store_le(r,val,n); return;
   }
   if(addr>=E1000_BAR && addr<E1000_BAR+0x20000){ nic_write((uint32_t)(addr-E1000_BAR),(uint32_t)val,n); return; }
   if(addr>=0xFEE00000ULL && addr<0xFEE01000ULL){ apic_regs[(addr-0xFEE00000ULL)/4]=(uint32_t)val; return; }
