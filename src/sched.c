@@ -1,49 +1,61 @@
 #include "sched.h"
+/* Single-owner scheduling policy only; not an IRQ context switch or SMP. */
+static int live(int state){return state==TASK_READY||state==TASK_RUNNING||state==TASK_BLOCKED;}
+static void reset_task(struct task*t,int pid){
+  t->state=TASK_FREE;t->pid=pid;t->caps=0;t->rsp=0;t->cr3=0;
+  t->ticks_run=0;t->wake_tick=0;t->priority=1;
+  for(int j=0;j<16;j++)t->name[j]=0;
+}
 void sched_init(struct sched*s){
-  for(int i=0;i<SCHED_MAX_TASKS;i++){s->tasks[i].state=TASK_FREE;s->tasks[i].pid=i;}
-  s->current=-1; s->tick=0; s->quantum_left=0;
+  for(int i=0;i<SCHED_MAX_TASKS;i++)reset_task(&s->tasks[i],i);
+  s->current=-1;s->last_selected=-1;s->tick=0;s->quantum_left=0;
 }
 int sched_spawn(struct sched*s,const char*name,u32 caps,int priority){
+  if(!name)return -1;
   for(int i=0;i<SCHED_MAX_TASKS;i++){
-    if(s->tasks[i].state!=TASK_FREE&&s->tasks[i].state!=TASK_DONE) continue;
-    struct task*t=&s->tasks[i];
-    t->state=TASK_READY; t->caps=caps; t->ticks_run=0; t->wake_tick=0;
-    t->priority=priority<1?1:(priority>8?8:priority);
-    int j=0; while(name[j]&&j<15){t->name[j]=name[j];j++;} t->name[j]=0;
-    return i;
+    if(s->tasks[i].state!=TASK_FREE&&s->tasks[i].state!=TASK_DONE)continue;
+    struct task*t=&s->tasks[i];reset_task(t,i);
+    t->caps=caps;t->priority=priority<1?1:(priority>8?8:priority);
+    int j=0;while(j<15&&name[j]){t->name[j]=name[j];j++;}
+    t->state=TASK_READY;return i;
   }
   return -1;
 }
-void sched_exit(struct sched*s,int pid){
-  if(pid<0||pid>=SCHED_MAX_TASKS) return;
-  s->tasks[pid].state=TASK_DONE;
+static void clear_current(struct sched*s,int pid){
   if(s->current==pid){s->current=-1;s->quantum_left=0;}
+}
+void sched_exit(struct sched*s,int pid){
+  if(pid<0||pid>=SCHED_MAX_TASKS||!live(s->tasks[pid].state))return;
+  struct task*t=&s->tasks[pid];t->state=TASK_DONE;t->caps=0;t->rsp=0;t->cr3=0;t->wake_tick=0;
+  clear_current(s,pid);
 }
 void sched_block(struct sched*s,int pid,u64 wake_tick){
-  if(pid<0||pid>=SCHED_MAX_TASKS) return;
-  s->tasks[pid].state=TASK_BLOCKED; s->tasks[pid].wake_tick=wake_tick;
-  if(s->current==pid){s->current=-1;s->quantum_left=0;}
+  if(pid<0||pid>=SCHED_MAX_TASKS||!live(s->tasks[pid].state))return;
+  s->tasks[pid].state=TASK_BLOCKED;s->tasks[pid].wake_tick=wake_tick;
+  clear_current(s,pid);
 }
+/* Modular absolute deadlines; caller must use intervals shorter than 2^63 ticks. */
+static int reached(u64 now,u64 deadline){return (now-deadline)<(1UL<<63);}
 int sched_tick(struct sched*s){
   s->tick++;
-  for(int i=0;i<SCHED_MAX_TASKS;i++)
-    if(s->tasks[i].state==TASK_BLOCKED&&s->tick>=s->tasks[i].wake_tick)
-      s->tasks[i].state=TASK_READY;
-  if(s->current>=0&&s->tasks[s->current].state==TASK_RUNNING){
-    s->tasks[s->current].ticks_run++;
-    if(--s->quantum_left>0) return s->current;
-    s->tasks[s->current].state=TASK_READY;
+  for(int i=0;i<SCHED_MAX_TASKS;i++){
+    struct task*t=&s->tasks[i];
+    if(t->state==TASK_BLOCKED&&reached(s->tick,t->wake_tick)){t->state=TASK_READY;t->wake_tick=0;}
   }
-  int start=s->current<0?0:s->current+1;
+  if(s->current>=0&&s->tasks[s->current].state==TASK_RUNNING){
+    struct task*t=&s->tasks[s->current];t->ticks_run++;
+    if(--s->quantum_left>0)return s->current;
+    t->state=TASK_READY;
+  }
+  int start=(s->last_selected+1)%SCHED_MAX_TASKS;
   for(int k=0;k<SCHED_MAX_TASKS;k++){
     int i=(start+k)%SCHED_MAX_TASKS;
     if(s->tasks[i].state==TASK_READY){
-      s->tasks[i].state=TASK_RUNNING; s->current=i;
-      s->quantum_left=s->tasks[i].priority*2; /* quantum scales with priority */
-      return i;
+      s->tasks[i].state=TASK_RUNNING;s->current=i;s->last_selected=i;
+      s->quantum_left=s->tasks[i].priority*2;return i;
     }
   }
-  s->current=-1; return -1; /* idle */
+  s->current=-1;s->quantum_left=0;return -1;
 }
 u32 syscall_required_cap(u64 nr){
   switch(nr){
@@ -57,8 +69,10 @@ u32 syscall_required_cap(u64 nr){
   }
 }
 int syscall_allowed(struct sched*s,int pid,u64 nr){
-  if(pid<0||pid>=SCHED_MAX_TASKS) return 0;
+  if(pid<0||pid>=SCHED_MAX_TASKS)return 0;
+  struct task*t=&s->tasks[pid];
+  if(t->state!=TASK_READY&&t->state!=TASK_RUNNING)return 0;
   u32 need=syscall_required_cap(nr);
-  if(need==~0u) return 0;
-  return (s->tasks[pid].caps&need)==need;
+  if(need==~0u)return 0;
+  return (t->caps&need)==need;
 }
