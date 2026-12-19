@@ -1,0 +1,82 @@
+name: AIOS kernel rebuild and boot validation
+on:
+  push:
+    branches: [aios-kernel-development]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kernel-boot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends gcc binutils python3-pil fonts-dejavu-core
+      - name: Scheduler regression and freestanding object
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p validation
+          gcc -std=c17 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all -Isrc src/sched.c tests/kernel-sched-test.c -o validation/kernel-sched-test
+          validation/kernel-sched-test | tee validation/scheduler.log
+          gcc -std=c17 -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-pic -fno-pie -mno-red-zone -fno-stack-protector -c src/sched.c -o validation/sched.o
+      - name: Restore verified baseline binaries
+        run: /usr/bin/python3 tools/restore_binaries.py
+      - name: Rebuild guest kernel from branch source
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="/usr/bin:$PATH"
+          sh build-v2.sh 2>&1 | tee validation/build.log
+          test -s build/v2/kernel.elf
+          test -s build/v2/boot.img
+          test -s build/aios-v2.iso
+          sha256sum build/v2/kernel.elf build/v2/boot.img build/aios-v2.iso | tee validation/hashes.txt
+      - name: Build native virtual computer
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcc -D_GNU_SOURCE -O3 -flto -DAIOS_RAM_MB=256 site/wasm-track/vcomputer.c site/wasm-track/native_main.c -o validation/vcomputer-native -lm
+      - name: Compare original and rebuilt guest boot
+        shell: bash
+        run: |
+          set -uo pipefail
+          ROOT="$PWD"
+          overall=0
+          for variant in baseline rebuilt; do
+            mkdir -p "validation/$variant"
+            if [ "$variant" = baseline ]; then guest="$ROOT/site/guest.img"; else guest="$ROOT/build/v2/boot.img"; fi
+            (
+              cd "validation/$variant"
+              timeout 180s "$ROOT/validation/vcomputer-native" "$guest" "$ROOT/site/state.img" 800 600 600000000
+            ) 2>&1 | tee "validation/$variant/boot.log"
+            rc=${PIPESTATUS[0]}
+            echo "$variant exit_code=$rc" | tee -a validation/status.txt
+            if [ "$rc" -ne 0 ] || ! grep -q 'READY=yes' "validation/$variant/boot.log" || ! grep -q '^READY' "validation/$variant/boot.log" || ! test -s "validation/$variant/fb-proof.ppm"; then
+              overall=1
+            fi
+          done
+          exit "$overall"
+      - name: Retain build and boot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aios-kernel-validation-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            validation/*.log
+            validation/*.txt
+            validation/*/boot.log
+            validation/*/fb-proof.ppm
+            build/v2/kernel.elf
+            build/v2/boot.img
+            build/aios-v2.iso
