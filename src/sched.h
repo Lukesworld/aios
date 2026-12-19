@@ -1,5 +1,5 @@
 /* AIOS scheduler + syscall prototype — freestanding.
-   Preemptive round-robin over fixed task table, capability-gated syscalls.
+   Round-robin policy over fixed task table, capability-gated syscalls.
    Kernel integration: PIT tick calls sched_tick(), context switch saves
    callee regs + RSP per task, syscall via int 0x80 or SYSCALL MSR, user
    pointers validated against task address space before copy. README.md. */
@@ -24,10 +24,11 @@ struct task {
   u64 ticks_run; u64 wake_tick; int priority; /* 1..8, higher = longer quantum */
   char name[16];
 };
-struct sched { struct task tasks[SCHED_MAX_TASKS]; int current; u64 tick; int quantum_left; };
+struct sched { struct task tasks[SCHED_MAX_TASKS]; int current; u64 tick; int quantum_left; int last_selected; };
 void sched_init(struct sched*s);
 int sched_spawn(struct sched*s,const char*name,u32 caps,int priority); /* pid or -1 */
 void sched_exit(struct sched*s,int pid);
+/* Absolute deadline; intervals must be shorter than 2^63 ticks. */
 void sched_block(struct sched*s,int pid,u64 wake_tick);
 /* Advance one tick; returns pid that should run now (may equal current). */
 int sched_tick(struct sched*s);
