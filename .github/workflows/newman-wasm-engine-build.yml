@@ -1,0 +1,28 @@
+name: Newman WASM Engine build
+on:
+  push:
+    branches: [newman-wasm-engine]
+    paths:
+      - 'newman-wasm-engine/**'
+      - '.github/workflows/newman-wasm-engine-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang lld default-jre-headless make
+      - name: Build and verify
+        run: bash newman-wasm-engine/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: newman-wasm-engine-build
+          path: newman-wasm-engine/dist/
+          if-no-files-found: error
