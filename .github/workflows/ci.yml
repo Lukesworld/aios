@@ -1,0 +1,16 @@
+name: CI
+on: [push, pull_request]
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: sudo apt-get update && sudo apt-get install -y gcc binutils fonts-dejavu-core
+      - run: pip install -r requirements-dev.txt
+      - run: python3 tools/run_tests.py --build
+      - run: python3 tools/restore_binaries.py
