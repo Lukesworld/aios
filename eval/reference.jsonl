@@ -1,0 +1,20 @@
+{"id": "add", "code": "def add(a,b):\n    return a+b"}
+{"id": "reverse", "code": "def reverse_str(s):\n    return s[::-1]"}
+{"id": "vowels", "code": "def count_vowels(s):\n    return sum(c in 'aeiou' for c in s.lower())"}
+{"id": "factorial", "code": "def factorial(n):\n    r=1\n    for i in range(2,n+1): r*=i\n    return r"}
+{"id": "flatten", "code": "def flatten(nested):\n    return [x for sub in nested for x in sub]"}
+{"id": "fib", "code": "def fib(n):\n    a,b=0,1\n    for _ in range(n): a,b=b,a+b\n    return a"}
+{"id": "prime", "code": "def is_prime(n):\n    return n>1 and all(n%i for i in range(2,int(n**0.5)+1))"}
+{"id": "fizzbuzz", "code": "def fizzbuzz(n):\n    return ['FizzBuzz' if i%15==0 else 'Fizz' if i%3==0 else 'Buzz' if i%5==0 else i for i in range(1,n+1)]"}
+{"id": "palindrome", "code": "def is_palindrome(s):\n    t=''.join(c.lower() for c in s if c.isalnum())\n    return t==t[::-1]"}
+{"id": "ledger", "code": "import hashlib\ndef chain_hash(prev,data):\n    return hashlib.sha256((prev+data).encode()).hexdigest()"}
+{"id": "gcd", "code": "def gcd(a,b):\n    while b: a,b=b,a%b\n    return a"}
+{"id": "dedupe", "code": "def dedupe(xs):\n    out=[]\n    for x in xs:\n        if x not in out: out.append(x)\n    return out"}
+{"id": "rotate", "code": "def rotate(xs,k):\n    if not xs: return []\n    k=k%len(xs)\n    return xs[-k:]+xs[:-k] if k else list(xs)"}
+{"id": "binary_search", "code": "def binary_search(xs,target):\n    lo,hi=0,len(xs)-1\n    while lo<=hi:\n        mid=(lo+hi)//2\n        if xs[mid]==target: return mid\n        if xs[mid]<target: lo=mid+1\n        else: hi=mid-1\n    return -1"}
+{"id": "two_sum", "code": "def two_sum(xs,target):\n    seen={}\n    for j,x in enumerate(xs):\n        if target-x in seen: return [seen[target-x],j]\n        if x not in seen: seen[x]=j\n    return []"}
+{"id": "rle", "code": "def run_length_encode(s):\n    out=[]\n    for c in s:\n        if out and out[-1][0]==c: out[-1][1]+=1\n        else: out.append([c,1])\n    return out"}
+{"id": "roman", "code": "def roman_to_int(s):\n    vals={'I':1,'V':5,'X':10,'L':50,'C':100,'D':500,'M':1000}\n    total=0\n    for i,c in enumerate(s):\n        v=vals[c]\n        total+= -v if i+1<len(s) and vals[s[i+1]]>v else v\n    return total"}
+{"id": "merge_intervals", "code": "def merge_intervals(intervals):\n    out=[]\n    for start,end in sorted(intervals):\n        if out and start<=out[-1][1]: out[-1][1]=max(out[-1][1],end)\n        else: out.append([start,end])\n    return out"}
+{"id": "longest_prefix", "code": "def longest_common_prefix(words):\n    if not words: return ''\n    prefix=words[0]\n    for w in words[1:]:\n        while not w.startswith(prefix): prefix=prefix[:-1]\n    return prefix"}
+{"id": "balanced", "code": "def is_balanced(s):\n    pairs={')':'(',']':'[','}':'{'}\n    stack=[]\n    for c in s:\n        if c in '([{': stack.append(c)\n        elif c in pairs:\n            if not stack or stack[-1]!=pairs[c]: return False\n            stack.pop()\n    return not stack"}
