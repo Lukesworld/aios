@@ -1,0 +1,4 @@
+{"as_of":"2026-12-30","go":"1.27.5","node":"26.15.1","python":"3.15.3","llama_cpp":"v1.2.0",
+"transformers":"5.27.1","trl":"1.20.0","peft":"0.22.0","bitsandbytes":"0.51.0","accelerate":"1.16.0","datasets":"5.2.0",
+"actions":{"checkout":"v7.0.1@3d3c42e5aac5ba805825da76410c181273ba90b1","cache":"v6.1.0@55cc8345863c7cc4c66a329aec7e433d2d1c52a9","upload-artifact":"v7.0.2@cf430e030ddbb5b0abf93d22962f4752f3646cd9","download-artifact":"v8.0.2@9000827ccba6bdab643e8b6fd33ac0654aef8333","setup-go":"v7.1.0@d8cbb8045d7f43706b9177cceb36c1f91a6644d5","setup-node":"v7.2.0@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce","setup-python":"v7.1.0@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0"},
+"model":"Qwen/Qwen2.5-Coder-14B-Instruct-GGUF q4_k_m (kept: Qwen3-Coder-30B-A3B Q4_K_M 18.6GB exceeds runner 14GB disk/16GB RAM; no Qwen3-Coder-14B)"}

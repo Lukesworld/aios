@@ -1,0 +1,96 @@
+{
+ "administrator": {
+  "fallback": [
+   "Qwen2.5-Coder-7B Q4_K_M GGUF",
+   "deterministic rows"
+  ],
+  "job": "administrate fleet, ledger, receipts; deterministic Go policy executes allowlisted actions only",
+  "model": "Qwen/Qwen2.5-Coder-14B-Instruct-GGUF",
+  "quant": "Q4_K_M GGUF (~9GB) via llama.cpp on runner, runner-local weights"
+ },
+ "brain": {
+  "fallback": [
+   "14B NF4",
+   "Qwen/Qwen2.5-Coder-7B-Instruct NF4",
+   "HOLD_PARENT"
+  ],
+  "job": "orchestrator/administrator/generator brain in the middle; QLoRA self-training; plans each generation",
+  "model": "Qwen/Qwen2.5-Coder-14B-Instruct",
+  "quant": "8-bit bitsandbytes, llm_int8_enable_fp32_cpu_offload=true (mandatory: proven by live Colab failure 30 Dec 2026)",
+  "runtime": "Colab T4 16GB VRAM + ~12GB RAM, deliberate distribution max_memory GPU 14GiB / CPU 12GiB",
+  "same_model_as_runners": "runners run this same base as GGUF Q4_K_M plus Colab-exported adapter GGUF (~25MB) via llama.cpp --lora; child combo = parent+adapter, eval judges exact shipped combo"
+ },
+ "branches": {
+  "job": "one repo, branches main/data/models/eval/deploy/notebook + orphan shared-memory; fork mirrors are persistence only, zero extra Actions concurrency under same account",
+  "model": null
+ },
+ "colab_heart": {
+  "job": "T4 GPU training/reweighting in middle, human-started supervised session, checkpoint to Drive",
+  "model": "Qwen/Qwen2.5-Coder-14B-Instruct 8-bit (see brain)"
+ },
+ "curator": {
+  "fallback": [
+   "Qwen2.5-Coder-7B Q4_K_M GGUF",
+   "deterministic rows"
+  ],
+  "job": "wave-2 curate REAL generator rows from artefacts, verdict bound by source id+sha256; assemble admits only APPROVEd non-fallback rows",
+  "model": "Qwen/Qwen2.5-Coder-14B-Instruct-GGUF",
+  "quant": "Q4_K_M GGUF via llama.cpp on runner"
+ },
+ "embedder": {
+  "job": "Local CPU embeddings only. Semantic memory stays local, in repo or on Drive.",
+  "model": "BAAI/bge-small-en-v1.5",
+  "quant": "CPU, 384-dim"
+ },
+ "evaluator": {
+  "fallback": [
+   "Qwen2.5-Coder-7B Q4_K_M GGUF",
+   "deterministic rows"
+  ],
+  "job": "generate parent vs child (parent+adapter --lora) candidates on tiered-v2 20-task held-out (parent design target 60-85%); execution score, promotion margin+zero regressions",
+  "model": "Qwen/Qwen2.5-Coder-14B-Instruct-GGUF + frozen held-out set + execution tests",
+  "quant": "Q4_K_M GGUF via llama.cpp on runner"
+ },
+ "generator": {
+  "fallback": [
+   "Qwen2.5-Coder-7B Q4_K_M GGUF",
+   "deterministic rows"
+  ],
+  "job": "generate dataset shards, code, candidates for next evolution (data/model_shard.py; fallback rows labelled by rung)",
+  "model": "Qwen/Qwen2.5-Coder-14B-Instruct-GGUF",
+  "quant": "Q4_K_M GGUF (~9GB) via llama.cpp on runner, runner-local weights"
+ },
+ "orchestrator": {
+  "fallback": [
+   "Qwen2.5-Coder-7B Q4_K_M GGUF",
+   "deterministic rows"
+  ],
+  "job": "propose generation plan and shard assignments; proposals are untrusted until schema/allowlist validation passes",
+  "model": "Qwen/Qwen2.5-Coder-14B-Instruct-GGUF",
+  "quant": "Q4_K_M GGUF via llama.cpp on runner, runner-local weights"
+ },
+ "policy": {
+  "job": "deterministic Go allowlist (fleet/policy.go) + Python schema validation (orchestrator/orchestrate.py); model proposes, policy disposes; workflow/secret/permission/deploy/spend writes excluded from standing authorisation",
+  "model": null
+ },
+ "quantizer": {
+  "fallback": [
+   "Qwen2.5-Coder-7B Q4_K_M GGUF",
+   "deterministic rows"
+  ],
+  "job": "adapter GGUF export is Colab-side (convert_lora_to_gguf.py); runner verifies adapter sha256/size/GGUF magic, split-checks parent GGUF <2GB parts, hash-verify, delete on consumption",
+  "model": "Qwen/Qwen2.5-Coder-14B-Instruct-GGUF",
+  "quant": "Q4_K_M GGUF via llama.cpp on runner"
+ },
+ "self_evolution": {
+  "fallback": [
+   "HOLD_PARENT"
+  ],
+  "job": "model builds itself: architecture/curriculum/memory/goals-eval/embodiment/identity/lifecycle in self/, deterministic validators, dynamic 5-60min cycle, system decides (self/dynamic_cycle.py)",
+  "model": "Qwen/Qwen2.5-Coder-14B-Instruct (same model, proposes; self/ validators dispose)"
+ },
+ "shared_memory": {
+  "job": "content-addressed store; objects+index+manifest persisted as 90-day artefacts, index head anchored in ledger; orphan branch/Drive mirror same format; NOT shared RAM/VRAM",
+  "model": null
+ }
+}
