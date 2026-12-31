@@ -1,7 +1,7 @@
 name: model-setup
 description: >-
   Verified-hash model acquisition. Parent GGUF (~9GB) is cached ONLY
-  when vars.MODEL_SHA256 is pinned (64-hex, set by a human from a
+  when inputs.model_sha256 is pinned (64-hex, set by a human from a
   recorded provenance hash -- never invented in code) and the cache
   key binds to that hash: aios-parent-q4km-<sha256>. Restored bytes
   are re-hashed before use; mismatch deletes and re-downloads.
@@ -14,20 +14,23 @@ description: >-
   aios-adapter-gen<N>-<sha256>; small enough to always be safe.
 inputs:
   shard: {required: true}
+  model_sha256: {required: false, default: ''}
+  adapter_sha256: {required: false, default: ''}
+  adapter_url: {required: false, default: ''}
 runs:
   using: composite
   steps:
     - name: Restore parent GGUF from verified-hash cache (only if hash pinned)
-      if: vars.MODEL_SHA256 != ''
+      if: inputs.model_sha256 != ''
       continue-on-error: true
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.MODEL_DIR }}/${{ env.MODEL_FILE }}
-        key: aios-parent-q4km-${{ vars.MODEL_SHA256 }}
+        key: aios-parent-q4km-${{ inputs.model_sha256 }}
     - name: Fetch/verify primary weights
       shell: bash
       env:
-        SHA: ${{ vars.MODEL_SHA256 }}
+        SHA: ${{ inputs.model_sha256 }}
       run: |
         source tools/retry.sh
         mkdir -p "$MODEL_DIR"
@@ -55,24 +58,24 @@ runs:
           [[ -n "$SHA" ]] || echo "MODEL_SHA256 unpinned: no parent cache; pin observed hash in repo vars to enable verified-hash cache"
         fi
     - name: Save parent GGUF to verified-hash cache (shard 0 only, pinned hash only)
-      if: inputs.shard == '0' && vars.MODEL_SHA256 != ''
+      if: inputs.shard == '0' && inputs.model_sha256 != ''
       continue-on-error: true
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.MODEL_DIR }}/${{ env.MODEL_FILE }}
-        key: aios-parent-q4km-${{ vars.MODEL_SHA256 }}
+        key: aios-parent-q4km-${{ inputs.model_sha256 }}
     - name: Restore adapter GGUF (generation+hash key)
-      if: vars.ADAPTER_SHA256 != ''
+      if: inputs.adapter_sha256 != ''
       continue-on-error: true
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.ADAPTER_PATH }}
-        key: aios-adapter-gen${{ env.GEN }}-${{ vars.ADAPTER_SHA256 }}
+        key: aios-adapter-gen${{ env.GEN }}-${{ inputs.adapter_sha256 }}
     - name: Fetch/verify adapter GGUF (~25MB LoRA, parent rung only)
       shell: bash
       env:
-        ASHA: ${{ vars.ADAPTER_SHA256 }}
-        AURL: ${{ vars.ADAPTER_URL }}
+        ASHA: ${{ inputs.adapter_sha256 }}
+        AURL: ${{ inputs.adapter_url }}
       run: |
         source tools/retry.sh
         mkdir -p "$(dirname "$ADAPTER_PATH")"
@@ -102,12 +105,12 @@ runs:
           echo "no verified adapter this generation; child combo = parent (HOLD expected)"
         fi
     - name: Save adapter GGUF to generation+hash cache (shard 0 only)
-      if: inputs.shard == '0' && vars.ADAPTER_SHA256 != ''
+      if: inputs.shard == '0' && inputs.adapter_sha256 != ''
       continue-on-error: true
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.ADAPTER_PATH }}
-        key: aios-adapter-gen${{ env.GEN }}-${{ vars.ADAPTER_SHA256 }}
+        key: aios-adapter-gen${{ env.GEN }}-${{ inputs.adapter_sha256 }}
     - name: Fallback 7B to runner temp only if 14B rung unavailable (never cached)
       shell: bash
       run: |
