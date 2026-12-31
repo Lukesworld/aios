@@ -4,8 +4,8 @@
   "files": [
     {
       "path": "site/guest.img",
-      "size": 506336,
-      "sha256": "fa41b4d2c940508c661e3f7afe014d7af70b0c263c2380d2f7d80cb5d6984ddd",
+      "size": 506752,
+      "sha256": "018fe6b27082dd86dff7359eb53a18cb385e7f8a2a604d2da29635028ce3dbf0",
       "b64_parts": [
         "binaries/site/guest.img.b64.part01",
         "binaries/site/guest.img.b64.part02"
@@ -30,8 +30,8 @@
     },
     {
       "path": "site/vcomputer.wasm",
-      "size": 134071,
-      "sha256": "792296b0212fcb882ce97141cfddced17ef950f77eada73b424a60039acbd907",
+      "size": 136574,
+      "sha256": "de1207949a1498048948945d4845bf17c0204a5e2e63055db8c86678e659616a",
       "b64_parts": [
         "binaries/site/vcomputer.wasm.b64.part01"
       ]
