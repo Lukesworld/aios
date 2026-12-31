@@ -1,18 +1,23 @@
 """Deterministic exact-reservation recovery tests; no network/remote writes."""
 import copy
 import json
-from pathlib import Path
 import unittest
 from unittest.mock import Mock
 
 import reconcile_cancelled as r
-from ledger import load, entry_hash
+from ledger import entry_hash
 from brake import decide
 
 
 class RecoveryTests(unittest.TestCase):
     def setUp(self):
-        self.entries=load(Path(__file__).resolve().parents[1]/"ledger/ledger.jsonl")
+        # The legacy recovery contract is fixed to the exact original reservation.
+        # Tests must not depend on the advancing live ledger.
+        reservation={"artefact_hash":None,"data_hash":None,"eval":{"pending":True,"verdict":"RESERVED"},
+                     "generation":0,"parent_hash":None,"prev":"GENESIS","ts":1798636423}
+        reservation["entry_hash"]=entry_hash(reservation)
+        self.assertEqual(reservation["entry_hash"],r.RESERVATION)
+        self.entries=[reservation]
         self.now=self.entries[0]["ts"]+7200
         self.run={"id":52906402425,"run_number":3,"workflow_id":r.WORKFLOW_ID,"name":"evolve",
              "path":".github/workflows/evolve.yml","head_branch":"main","head_sha":r.HEAD,
@@ -78,6 +83,15 @@ class RecoveryTests(unittest.TestCase):
                 next(x for x in self.jobs["jobs"] if x["name"]=="assemble")["conclusion"]="success"
             else: self.jobs["jobs"][0]["run_id"]=99
             with self.subTest(mutation=mutation),self.assertRaises(ValueError):r.plan(self.entries,self.getter,self.now)
+
+    def test_finalized_legacy_reservation_cannot_be_recovered_again(self):
+        completed={"artefact_hash":"a"*64,"data_hash":"b"*64,"eval":{"verdict":"CYCLE"},
+                   "generation":0,"parent_hash":None,"prev":r.RESERVATION,"ts":self.now}
+        completed["entry_hash"]=entry_hash(completed)
+        getter=Mock(side_effect=AssertionError("must refuse before network"))
+        with self.assertRaisesRegex(ValueError,"only exact legacy reservation"):
+            r.plan(self.entries+[completed],getter,self.now)
+        getter.assert_not_called()
 
     def test_new_run_during_check_refused(self):
         counter=0
