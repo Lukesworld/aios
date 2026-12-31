@@ -179,7 +179,7 @@ def assert_run(run, repo, run_id):
     need(run["id"] == run_id and run["repository"]["full_name"].lower() == repo.lower()
          and run["head_repository"]["full_name"].lower() == repo.lower()
          and run["head_branch"] == "main" and run["path"] == ".github/workflows/evolve.yml"
-         and run["event"] == "workflow_dispatch" and run["status"] == "completed"
+         and run["event"] in ("workflow_dispatch", "schedule") and run["status"] == "completed"
          and run["conclusion"] == "failure" and run["run_attempt"] == 1
          and HEX40.fullmatch(run["head_sha"]), "run is not an eligible first-attempt failed evolve run")
 
@@ -231,6 +231,12 @@ def plan(*, repo, run_id, get=github, get_bytes=api):
     expected = {"reserve", "assemble", "publish"} | {shard_name(i) for i in FLEET + CURATE}
     # GitHub may collapse skipped downstream matrix to a single skipped job.
     collapsed=expected-{shard_name(i) for i in CURATE}|{"curate"}
+    # Unified workflow adds one recovery-only job. Normal runs must skip it.
+    if "recover" in by_name:
+        need(by_name["recover"]["conclusion"] == "skipped", "normal run executed recovery controller")
+        del by_name["recover"]
+    else:
+        need(run["event"] == "workflow_dispatch", "scheduled source lacks recovery isolation")
     need(set(by_name) in (expected,collapsed) and by_name["reserve"]["conclusion"] == "success"
          and by_name["assemble"]["conclusion"] == "skipped" and by_name["publish"]["conclusion"]=="skipped", "reserve/assemble/publish or job topology mismatch")
     if set(by_name)==collapsed:

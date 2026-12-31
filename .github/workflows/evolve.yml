@@ -1,9 +1,12 @@
 name: evolve
 on:
+  schedule:
+    - cron: '17 */6 * * *' # normal generation
+    - cron: '37 * * * *' # recovery admission only
   workflow_dispatch:
     inputs:
       seed: {required: false, default: "0"}
-      generation: {required: true, default: "0"}
+      generation: {required: false, default: "auto"}
       rows_per_shard: {required: false, default: "0",
                       description: "0 = dynamic controller decides from measured state"}
       cycle_minutes: {required: false, default: "auto",
@@ -14,17 +17,17 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: evolve
+  group: ${{ github.event_name == 'schedule' && github.event.schedule == '37 * * * *' && 'evolve-recovery' || 'evolve' }}
   cancel-in-progress: false
 env:
-  GEN: ${{ inputs.generation }}
-  ROWS_IN: ${{ inputs.rows_per_shard }}
-  CYCLE_IN: ${{ inputs.cycle_minutes }}
-  SEED: ${{ inputs.seed }}
+  GEN_REQUEST: ${{ inputs.generation || 'auto' }}
+  ROWS_IN: ${{ inputs.rows_per_shard || '0' }}
+  CYCLE_IN: ${{ inputs.cycle_minutes || 'auto' }}
+  SEED: ${{ inputs.seed || '0' }}
   MAX_GEN: ${{ vars.MAX_GENERATIONS || '100' }}
   DAILY: ${{ vars.DAILY_CYCLE_BUDGET || '8' }}
   ENABLED: ${{ vars.CONTINUOUS || 'off' }}
-  STRICT: ${{ inputs.require_model }}
+  STRICT: ${{ inputs.require_model || 'true' }}
   AIOS_ATTEMPTS: '2'
   MODEL_FILE: qwen2.5-coder-14b-instruct-q4_k_m.gguf
   MODEL_URL: https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct-GGUF/resolve/main/qwen2.5-coder-14b-instruct-q4_k_m.gguf
@@ -38,14 +41,14 @@ env:
   ADAPTER_PATH: /home/runner/.cache/aios-models/adapter.gguf
 jobs:
   reserve:
-    # NEXT+RESERVED: reservation is committed and PUSHED before any
-    # fleet work or dispatch. Duplicate dispatchers see RESERVED and
-    # stand down (brake --purpose dispatch refuses reserved gens).
-    if: github.event.repository.fork == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_attempt == 1
+    # One runtime entry point: no pre-reservation dispatcher or PAT.
+    # A new run must reserve a new generation; only same-run retry may resume.
+    if: github.event.repository.fork == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_attempt == 1 && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '17 */6 * * *'))
     permissions: {contents: write, actions: read}
     runs-on: ubuntu-latest
     outputs:
       allow: ${{ steps.cycle.outputs.allow || 'false' }}
+      generation: ${{ steps.check.outputs.generation }}
       cycle_minutes: ${{ steps.cycle.outputs.cycle_minutes }}
       rows_per_shard: ${{ steps.cycle.outputs.rows_per_shard }}
       mode: ${{ steps.cycle.outputs.mode }}
@@ -57,13 +60,20 @@ jobs:
       - id: check
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
+          if [[ "$GEN_REQUEST" == auto ]]; then
+            GEN=$(python3 tools/unified_recovery.py next --ledger ledger/ledger.jsonl)
+          else
+            GEN=$GEN_REQUEST
+          fi
           [[ $GEN =~ ^(0|[1-9][0-9]{0,8})$ && $ROWS_IN =~ ^(0|[1-9][0-9]{0,2})$ && $ROWS_IN -le 200 ]]
           [[ $CYCLE_IN == auto || $CYCLE_IN =~ ^([5-9]|[1-5][0-9]|60)$ ]]
           [[ $SEED =~ ^(0|[1-9][0-9]{0,9})$ && $SEED -le 2147483647 ]]
           [[ $STRICT == true ]]
           [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
+          printf "GEN=%s\n" "$GEN" >> "$GITHUB_ENV"
+          printf "generation=%s\n" "$GEN" >> "$GITHUB_OUTPUT"
           python3 tools/resume_guard.py ci
-          python3 tools/brake.py --purpose reserve --generation "$GEN" --max-generations "$MAX_GEN" --daily-budget "$DAILY" --continuous "$ENABLED"
+          python3 tools/brake.py --purpose dispatch --generation "$GEN" --max-generations "$MAX_GEN" --daily-budget "$DAILY" --continuous "$ENABLED"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: {go-version: '1.27.5'}
       - id: cycle
@@ -88,24 +98,13 @@ jobs:
           go run ./fleet --validate-cycle cycle-plan.json
       - if: steps.check.outputs.allow == 'true' && steps.cycle.outputs.allow == 'true'
         run: |
-          already=$(PYTHONPATH=tools python3 -c '
-          from ledger import load
-          import os
-          gen=int(os.environ["GEN"])
-          latest={}
-          for e in load("ledger/ledger.jsonl"): latest[e["generation"]]=e
-          print("yes" if latest.get(gen,{}).get("eval",{}).get("verdict")=="RESERVED" else "no")')
-          if [[ $already == no ]]; then
-            git config user.name fleet
-            git config user.email fleet@newmanventures.io
-            python3 tools/ledger.py --ledger ledger/ledger.jsonl --generation "$GEN" --eval '{"verdict":"RESERVED","pending":true}'
-            git add ledger/ledger.jsonl
-            git commit -m "Reserve generation $GEN"
-            if ! git push; then
-              [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$(git rev-parse HEAD)" ]]
-            fi
-          else
-            echo "generation $GEN already RESERVED and pushed before dispatch"
+          git config user.name fleet
+          git config user.email fleet@newmanventures.io
+          python3 tools/ledger.py --ledger ledger/ledger.jsonl --generation "$GEN" --eval '{"verdict":"RESERVED","pending":true}'
+          git add ledger/ledger.jsonl
+          git commit -m "Reserve generation $GEN"
+          if ! git push; then
+            [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$(git rev-parse HEAD)" ]]
           fi
       - id: receipt
         if: steps.check.outputs.allow == 'true' && steps.cycle.outputs.allow == 'true'
@@ -125,6 +124,7 @@ jobs:
   fleet:
     needs: reserve
     env:
+      GEN: ${{ needs.reserve.outputs.generation }}
       ROWS: ${{ needs.reserve.outputs.rows_per_shard }}
       CYCLE_MINUTES: ${{ needs.reserve.outputs.cycle_minutes }}
       CYCLE_MODE: ${{ needs.reserve.outputs.mode }}
@@ -188,12 +188,7 @@ jobs:
           timeout --signal=TERM --kill-after=5s 900s python3 data/model_shard.py --seed "$((SEED*20+${{ matrix.shard }}))" --timeout 300 \
             --role ${{ matrix.role }} --count "$ROWS" --generation "$GEN" \
             --out shard-${{ matrix.shard }}.jsonl $EXTRA
-          python3 - "shard-${{ matrix.shard }}.jsonl" <<'PY'
-          import json,re,sys
-          for line in open(sys.argv[1]):
-              if re.search(r"gh[pousr]_|github_pa[t]_|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY",json.loads(line)["text"]):
-                  sys.exit("secret-like output withheld")
-          PY
+          python3 tools/verify_auxiliary.py scan "shard-${{ matrix.shard }}.jsonl" text
       - name: Eval role - candidates from exact shipped combo
         if: matrix.role == 'eval'
         env:
@@ -215,20 +210,29 @@ jobs:
               --generation "$GEN" \
               --eval-candidates eval/heldout.jsonl --out eval-candidates-child-${{ matrix.shard }}.jsonl $EXTRA
           fi
+          if [[ ${{ matrix.shard }} == 14 ]]; then
+            python3 tools/verify_auxiliary.py scan eval-candidates-parent.jsonl code
+          else
+            python3 tools/verify_auxiliary.py scan "eval-candidates-child-${{ matrix.shard }}.jsonl" code
+          fi
           bash tools/smoke.sh > eval-shard-${{ matrix.shard }}.json
       - name: Quantize role - GGUF split <2GB parts, hash-verify, delete on consumption
         if: matrix.role == 'quantize'
         run: |
           SRC="$MODEL_DIR/$MODEL_FILE"
-          [[ -s "$SRC" ]] || SRC="$RUNNER_TEMP/$FALLBACK_FILE"
-          if [[ -s "$SRC" ]]; then
-            python3 tools/split_check.py "$SRC" > quantize-source.sha256
+          [[ "$STRICT" == true && -s "$SRC" ]]
+          python3 tools/split_check.py "$SRC" > quantize-source.sha256
+          [[ "$(cat quantize-source.sha256)" == "$MODEL_SHA256" ]]
+          if [[ "$ADAPTER_SHA256" == none ]]; then
+            [[ ! -e "$ADAPTER_PATH" ]]
           else
-            echo "no GGUF present; quantize rung fell back silently" > quantize-parts.sha256
-          fi
-          if [[ -s "$ADAPTER_PATH" ]]; then
+            [[ -s "$ADAPTER_PATH" ]]
             sha256sum "$ADAPTER_PATH" > quantize-adapter.sha256
+            [[ "$(cut -d' ' -f1 quantize-adapter.sha256)" == "$ADAPTER_SHA256" ]]
           fi
+      - name: Orchestrate role - verify bounded plan parser
+        if: matrix.role == 'orchestrate'
+        run: python3 orchestrator/orchestrate.py --self-test
       - name: Admin role - fleet policy + ledger/shared-memory verification
         if: matrix.role == 'admin'
         run: |
@@ -255,6 +259,7 @@ jobs:
           if-no-files-found: error
   curate:
     env:
+      GEN: ${{ needs.reserve.outputs.generation }}
       ROWS: ${{ needs.reserve.outputs.rows_per_shard }}
     # Wave 2: curators receive REAL generator rows via artefacts and
     # return verdicts bound by source id+hash. Assemble admits only
@@ -306,6 +311,7 @@ jobs:
             --role curate --generation "$GEN" --input-dir incoming \
             --partition "${{ matrix.partition }}" \
             --out shard-${{ matrix.shard }}.jsonl $EXTRA
+          python3 tools/verify_auxiliary.py scan "shard-${{ matrix.shard }}.jsonl" text
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shard-${{ matrix.shard }}
@@ -317,6 +323,7 @@ jobs:
   assemble:
     needs: [reserve, fleet, curate]
     env:
+      GEN: ${{ needs.reserve.outputs.generation }}
       ROWS: ${{ needs.reserve.outputs.rows_per_shard }}
     if: github.run_attempt <= 2
     permissions: {contents: read, actions: read}
@@ -332,6 +339,8 @@ jobs:
       - name: Verify live reservation
         env: {GH_TOKEN: "${{ github.token }}"}
         run: python3 tools/resume_guard.py verify --generation "$GEN" --seed "$SEED" --rows "$ROWS" --strict "$STRICT" --model-sha256 "$MODEL_SHA256" --adapter-sha256 "$ADAPTER_SHA256"
+      - name: Verify all three independent held-out candidate evidence sets (no execution)
+        run: python3 tools/verify_auxiliary.py inspect
       - name: Independently verify exact curation and build dataset (no write token or generated code execution)
         run: |
           python3 tools/publish_dataset.py inspect
@@ -359,6 +368,8 @@ jobs:
           if-no-files-found: error
   publish:
     needs: [reserve, assemble]
+    env:
+      GEN: ${{ needs.reserve.outputs.generation }}
     if: github.run_attempt <= 2
     permissions: {contents: write, actions: read}
     runs-on: ubuntu-latest
@@ -389,7 +400,7 @@ jobs:
       - if: steps.dataset-existing.outputs.existing == 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: dataset-gen${{ inputs.generation }}
+          name: dataset-gen${{ needs.reserve.outputs.generation }}
           path: released-dataset/
           retention-days: 90
           if-no-files-found: error
@@ -399,9 +410,31 @@ jobs:
       - if: steps.handoff-existing.outputs.existing == 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: colab-handoff-gen${{ inputs.generation }}
+          name: colab-handoff-gen${{ needs.reserve.outputs.generation }}
           path: colab-handoff/
           retention-days: 3
           if-no-files-found: error
       # No next dispatch here. brake.py holds until the owner-controlled,
       # independently verified training review binds the exact CYCLE.
+
+  recover:
+    if: github.event_name == 'schedule' && github.event.schedule == '37 * * * *' && github.run_attempt == 1 && github.ref == 'refs/heads/main' && github.event.repository.fork == false && vars.AIOS_SELF_RECOVERY == 'on' && vars.CONTINUOUS == 'on'
+    permissions: {contents: read, actions: write}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: main, persist-credentials: false}
+      - id: plan
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: python3 tools/unified_recovery.py discover
+      - if: steps.plan.outputs.retry == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: recovery-claim-${{ steps.plan.outputs.run_id }}
+          path: recovery-claim/claim.json
+          retention-days: 90
+          if-no-files-found: error
+      - if: steps.plan.outputs.retry == 'true'
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: python3 tools/unified_recovery.py retry

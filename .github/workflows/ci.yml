@@ -27,6 +27,8 @@ jobs:
           python3 tools/test_handoff_state.py
           python3 tools/test_training_gate.py
           python3 tools/test_self_recovery.py
+          python3 tools/test_unified_recovery.py
+          python3 tools/test_verify_auxiliary.py
           python3 tools/test_model_shard.py
           python3 tools/test_training_checkpoint.py
           python3 notebook/test_notebook_drive.py
