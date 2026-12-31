@@ -138,7 +138,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: '3.15.3'}
       - uses: ./.github/actions/model-setup
-        with: {shard: "${{ matrix.shard }}"}
+        with: {shard: "${{ matrix.shard }}", model_sha256: "${{ vars.MODEL_SHA256 }}", adapter_sha256: "${{ vars.ADAPTER_SHA256 }}", adapter_url: "${{ vars.ADAPTER_URL }}"}
       - name: Same-model shard work (role by matrix, silent ladder, retries)
         env:
           LLAMA_CLI: /home/runner/.cache/llama.cpp/llama-cli
@@ -239,7 +239,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {pattern: shard-*, path: incoming, merge-multiple: true}
       - uses: ./.github/actions/model-setup
-        with: {shard: "${{ matrix.shard }}"}
+        with: {shard: "${{ matrix.shard }}", model_sha256: "${{ vars.MODEL_SHA256 }}", adapter_sha256: "${{ vars.ADAPTER_SHA256 }}", adapter_url: "${{ vars.ADAPTER_URL }}"}
       - name: Curate real generator rows (verdict per source row)
         env:
           LLAMA_CLI: /home/runner/.cache/llama.cpp/llama-cli
