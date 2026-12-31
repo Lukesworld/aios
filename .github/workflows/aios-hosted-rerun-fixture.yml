@@ -1,0 +1,128 @@
+# TEST FIXTURE ONLY. Do not install on main. One owner-authorized disposable run.
+name: AIOS-hosted-rerun-fixture
+on:
+  push:
+    branches: ['validation/aios-rerun-20261231']
+permissions: {contents: read, actions: read}
+jobs:
+  reserve:
+    if: github.event.head_commit.message != 'AIOS synthetic retry controller'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      generation: ${{ steps.receipt.outputs.generation }}
+    steps:
+      - id: receipt
+        run: |
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          printf 'generation=42\n' >> "$GITHUB_OUTPUT"
+          printf '%s:%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > receipt.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: {name: fixture-reservation, path: receipt.txt, if-no-files-found: error, retention-days: 1}
+  fleet:
+    needs: reserve
+    if: github.run_attempt <= 2
+    strategy:
+      fail-fast: false
+      matrix: {shard: [0, 1]}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      GEN: ${{ needs.reserve.outputs.generation }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: fixture-reservation}
+      - run: |
+          test "$GEN" = 42
+          test "$(cat receipt.txt)" = "$GITHUB_RUN_ID:1"
+          if [[ "$SHARD" == 1 && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then exit 1; fi
+          printf '%s:%s:%s\n' "$GEN" "$SHARD" "$GITHUB_RUN_ATTEMPT" > "shard-$SHARD.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: fixture-shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.txt
+          if-no-files-found: error
+          retention-days: 1
+  curate:
+    needs: [reserve, fleet]
+    if: github.run_attempt <= 2
+    strategy:
+      fail-fast: false
+      matrix: {partition: [0, 1]}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      GEN: ${{ needs.reserve.outputs.generation }}
+      PARTITION: ${{ matrix.partition }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {pattern: fixture-shard-*, path: incoming, merge-multiple: true}
+      - run: |
+          test "$GEN" = 42
+          test "$(cat incoming/shard-0.txt)" = '42:0:1'
+          test "$(cat incoming/shard-1.txt)" = '42:1:2'
+          printf '%s:%s:%s\n' "$GEN" "$PARTITION" "$GITHUB_RUN_ATTEMPT" > "partition-$PARTITION.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: fixture-curator-${{ matrix.partition }}
+          path: partition-${{ matrix.partition }}.txt
+          if-no-files-found: error
+          retention-days: 1
+  assemble:
+    needs: [reserve, fleet, curate]
+    if: github.run_attempt <= 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      GEN: ${{ needs.reserve.outputs.generation }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {pattern: fixture-curator-*, path: incoming, merge-multiple: true}
+      - run: |
+          test "$GEN" = 42
+          test "$GITHUB_RUN_ATTEMPT" = 2
+          test "$(cat incoming/partition-0.txt)" = '42:0:2'
+          test "$(cat incoming/partition-1.txt)" = '42:1:2'
+          printf 'verified fixture run=%s attempt=2\n' "$GITHUB_RUN_ID"
+  recover:
+    if: github.event.head_commit.message == 'AIOS synthetic retry controller' && github.run_attempt == 1
+    permissions: {contents: read, actions: write}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - id: select
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          rid=$(jq -er '.run_id' canary-target.json)
+          sha=$(jq -er '.head_sha' canary-target.json)
+          [[ "$rid" =~ ^[1-9][0-9]{0,19}$ && "$sha" =~ ^[a-f0-9]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$rid" > observed.json
+          jq -e --arg sha "$sha" --arg repo "$GITHUB_REPOSITORY" --argjson id "$rid" '
+            .id==$id and .repository.full_name==$repo and .head_repository.full_name==$repo and
+            .head_sha==$sha and .head_branch=="validation/aios-rerun-20261231" and
+            .path==".github/workflows/aios-hosted-rerun-fixture.yml" and
+            .event=="push" and .status=="completed" and .conclusion=="failure" and .run_attempt==1
+          ' observed.json >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$rid/artifacts?per_page=100" > artifacts.json
+          jq -e '.total_count==2 and ([.artifacts[].name]|sort)==["fixture-reservation","fixture-shard-0"] and all(.artifacts[]; .expired==false and (.digest|startswith("sha256:")))' artifacts.json >/dev/null
+          mkdir claim
+          jq -n --argjson id "$rid" --arg sha "$sha" --arg controller "$GITHUB_RUN_ID" --slurpfile a artifacts.json             '{run_id:$id,source_sha:$sha,controller:$controller,prior_artifacts:($a[0].artifacts|map({id,name,digest}))}' > claim/claim.json
+          echo "run_id=$rid" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: fixture-recovery-claim-${{ steps.select.outputs.run_id }}
+          path: claim/claim.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Single verified token-scoped rerun request
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -euo pipefail
+          rid=$(jq -er '.run_id' claim/claim.json)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$rid" | jq -e '.run_attempt==1 and .conclusion=="failure" and .status=="completed"' >/dev/null
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$rid/rerun-failed-jobs"
+          echo "One fixture re-run request submitted using job-scoped GITHUB_TOKEN"
