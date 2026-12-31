@@ -41,7 +41,7 @@ jobs:
     permissions: {contents: write}
     runs-on: ubuntu-latest
     outputs:
-      allow: ${{ steps.check.outputs.allow }}
+      allow: ${{ steps.cycle.outputs.allow || 'false' }}
       cycle_minutes: ${{ steps.cycle.outputs.cycle_minutes }}
       rows_per_shard: ${{ steps.cycle.outputs.rows_per_shard }}
       mode: ${{ steps.cycle.outputs.mode }}
@@ -78,7 +78,7 @@ jobs:
           python3 self/dynamic_cycle.py --ledger ledger/ledger.jsonl --continuous "$ENABLED" --daily-budget "$DAILY" --max-generations "$MAX_GEN" --generation "$GEN" --proposal cycle-proposal.json --github-output > cycle-plan.json
           cat cycle-plan.json
           go run ./fleet --validate-cycle cycle-plan.json
-      - if: steps.check.outputs.allow == 'true'
+      - if: steps.check.outputs.allow == 'true' && steps.cycle.outputs.allow == 'true'
         run: |
           already=$(PYTHONPATH=tools python3 -c '
           from ledger import load
@@ -147,7 +147,7 @@ jobs:
           EXTRA=""
           if [ "$STRICT" = "true" ]; then EXTRA="--require-model"; fi
           export FALLBACK_MODEL_PATH="$RUNNER_TEMP/$FALLBACK_FILE"
-          python3 data/model_shard.py --runner-fallback --seed "$((SEED*20+${{ matrix.shard }}))" --timeout 300 \
+          timeout --signal=TERM --kill-after=5s 900s python3 data/model_shard.py --runner-fallback --seed "$((SEED*20+${{ matrix.shard }}))" --timeout 300 \
             --role ${{ matrix.role }} --count "$ROWS" --generation "$GEN" \
             --out shard-${{ matrix.shard }}.jsonl $EXTRA
           python3 - "shard-${{ matrix.shard }}.jsonl" <<'PY'
@@ -163,17 +163,19 @@ jobs:
           MODEL_PATH: /home/runner/.cache/aios-models/qwen2.5-coder-14b-instruct-q4_k_m.gguf
         run: |
           export FALLBACK_MODEL_PATH="$RUNNER_TEMP/$FALLBACK_FILE"
+          EXTRA=""
+          if [ "$STRICT" = "true" ]; then EXTRA="--require-model"; fi
           # shard 14 = parent combo (no adapter); 15/16 = child combo
           # (parent GGUF + adapter GGUF --lora). Same prompts, same
           # decoding: the gate judges the exact shipped artefact.
           if [[ ${{ matrix.shard }} == 14 ]]; then
-            python3 data/model_shard.py --seed "$SEED" --timeout 300 --role eval \
+            timeout --signal=TERM --kill-after=5s 1800s python3 data/model_shard.py --seed "$SEED" --timeout 300 --role eval \
               --generation "$GEN" --lora /nonexistent \
-              --eval-candidates eval/heldout.jsonl --out eval-candidates-parent.jsonl
+              --eval-candidates eval/heldout.jsonl --out eval-candidates-parent.jsonl $EXTRA
           else
-            python3 data/model_shard.py --seed "$SEED" --timeout 300 --role eval \
+            timeout --signal=TERM --kill-after=5s 1800s python3 data/model_shard.py --seed "$SEED" --timeout 300 --role eval \
               --generation "$GEN" \
-              --eval-candidates eval/heldout.jsonl --out eval-candidates-child-${{ matrix.shard }}.jsonl
+              --eval-candidates eval/heldout.jsonl --out eval-candidates-child-${{ matrix.shard }}.jsonl $EXTRA
           fi
           bash tools/smoke.sh > eval-shard-${{ matrix.shard }}.json
       - name: Quantize role - GGUF split <2GB parts, hash-verify, delete on consumption
@@ -197,6 +199,7 @@ jobs:
           go test ./fleet/ -race -count=1
           node --test js/test_workers.mjs delivery/test_delivery.mjs
           python3 tools/minhash.py --self-test && python3 tools/metrics.py && python3 eval/harness.py
+          set -o pipefail
           python3 -m unittest discover self 2>&1 | tail -1
           python3 tools/shared_memory.py --self-test
           python3 orchestrator/orchestrate.py --self-test > /dev/null
@@ -248,7 +251,7 @@ jobs:
           EXTRA=""
           if [ "$STRICT" = "true" ]; then EXTRA="--require-model"; fi
           export FALLBACK_MODEL_PATH="$RUNNER_TEMP/$FALLBACK_FILE"
-          python3 data/model_shard.py --seed "$((SEED*20+${{ matrix.shard }}))" --timeout 300 \
+          timeout --signal=TERM --kill-after=5s 1800s python3 data/model_shard.py --seed "$((SEED*20+${{ matrix.shard }}))" --timeout 300 \
             --role curate --generation "$GEN" --input-dir incoming \
             --partition "${{ matrix.partition }}" \
             --out shard-${{ matrix.shard }}.jsonl $EXTRA
@@ -343,6 +346,14 @@ jobs:
           source tools/retry.sh
           retry git push
           python3 tools/brake.py --purpose dispatch --generation "$((GEN+1))" --max-generations "$MAX_GEN" --daily-budget "$DAILY" --continuous "$ENABLED"
+      - name: Prepare verified supervised Colab handoff
+        run: python3 tools/make_colab_handoff.py --generation "$GEN" --run-id "$GITHUB_RUN_ID" --out colab-handoff
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: colab-handoff-gen${{ inputs.generation }}
+          path: colab-handoff/
+          retention-days: 3
+          if-no-files-found: error
       - id: reserve-next
         if: steps.finish.outputs.allow == 'true'
         run: |

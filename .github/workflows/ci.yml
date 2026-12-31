@@ -4,8 +4,10 @@ permissions: { contents: read }
 jobs:
   test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - uses: actions/setup-node@v4
@@ -14,3 +16,28 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: python3 tools/restore_binaries.py
       - run: python3 tools/run_tests.py --build
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with: { go-version: '1.27.5' }
+      - name: Verify controller and recovery contract
+        run: |
+          python3 -m unittest discover self
+          python3 tools/test_reconcile_cancelled.py
+          python3 tools/test_colab_handoff.py
+          go test ./fleet/ -count=1
+      - name: Verify supervised notebook handoff with pinned source
+        run: |
+          git fetch --depth=1 origin 870f3cd38391d0aa8c8bf010f21c27cba01aeda2
+          git worktree add --detach "$RUNNER_TEMP/aios-pinned" FETCH_HEAD
+          AIOS_TEST_CHECKOUT="$RUNNER_TEMP/aios-pinned" python3 notebook/test_colab_preflight.py
+      - name: Package verified engineering handoff (not a live GPU result)
+        run: |
+          mkdir -p handoff
+          cp build/aios-v2.iso notebook/colab-complete.ipynb notebook/SUPERVISED.md handoff/
+          (cd handoff && sha256sum aios-v2.iso colab-complete.ipynb SUPERVISED.md > SHA256SUMS)
+          printf '{"source_commit":"%s","run_id":"%s","verdict":"CI_CONTRACTS_VERIFIED","fleet_inference":"not_executed","colab":"interactive_runtime_required"}\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > handoff/receipt.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aios-engineering-handoff
+          path: handoff/
+          retention-days: 3
+          if-no-files-found: error

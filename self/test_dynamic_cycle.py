@@ -35,18 +35,18 @@ class Scenarios(unittest.TestCase):
                     "daily_budget_remaining": 1})
         self.assertEqual(p["cycle_minutes"], 60)
     def test_rows_scale_with_tok_s_and_minutes(self):
-        slow = decide({**BASE, "tok_s": 1.0}); fast = decide({**BASE, "tok_s": 9.0})
+        slow = decide({**BASE, "tok_s": 0.1}); fast = decide({**BASE, "tok_s": 9.0})
         self.assertLess(slow["rows_per_shard"], fast["rows_per_shard"])
-        self.assertLessEqual(fast["rows_per_shard"], 200)
+        self.assertLessEqual(fast["rows_per_shard"], 6)
     def test_proposal_adopted_inside_bounds(self):
         # Proposal may tune within controller mode +-10min (H2 fix),
         # never override mode or jump the timeframe.
         base = decide(BASE)
         p = decide(BASE, proposal={"mode": base["mode"],
-                   "cycle_minutes": base["cycle_minutes"] - 5, "rows_per_shard": 10})
+                   "cycle_minutes": base["cycle_minutes"] - 5, "rows_per_shard": 1})
         self.assertEqual(p["proposal"], "adopted")
         self.assertEqual(p["cycle_minutes"], base["cycle_minutes"] - 5)
-        self.assertEqual(p["rows_per_shard"], 10)  # adopted, not discarded (M7)
+        self.assertEqual(p["rows_per_shard"], 1)  # adopted, not discarded (M7)
     def test_proposal_cannot_override_controller(self):
         p = decide({**BASE, "failure_streak": 9, "eval_gain_slope": -1,
                     "fallback_rate": 0.49},
@@ -101,6 +101,15 @@ class Scenarios(unittest.TestCase):
         p = decide({**BASE, "eval_gain_slope": 0.03}, history=bad)
         q = decide({**BASE, "eval_gain_slope": 0.03}, history=good)
         self.assertLessEqual(p["cycle_minutes"], q["cycle_minutes"])
+    def test_workload_guards(self):
+        self.assertLessEqual(decide(BASE)["rows_per_shard"], 6)
+        self.assertLessEqual(decide({**BASE,"failure_streak":1})["rows_per_shard"], 2)
+        self.assertTrue(decide(BASE, proposal={"rows_per_shard":200})["proposal"].startswith("rejected"))
+        entries=[{"generation":0,"eval":{"verdict":"RESERVED"}},
+                 {"generation":1,"eval":{"verdict":"RESERVED"}}]
+        self.assertEqual(inputs_from_ledger(entries,current_generation=1)["failure_streak"],1)
+        entries.append({"generation":0,"eval":{"verdict":"CYCLE"}})
+        self.assertEqual(inputs_from_ledger(entries,current_generation=1)["failure_streak"],0)
     def test_inputs_from_ledger(self):
         entries = [{"eval": {"verdict": "CYCLE", "child": 0.5,
                              "controller_outcome": {"fallback_rate": 0.1, "dataset_rows": 700}}},

@@ -18,7 +18,7 @@ budget exhausted, or generation cap -> hold, no cycle at any length.
 """
 import argparse, hashlib, json, math, os
 
-def rows_for(tok_s, seconds, tokens_per_row=256, slots=4, efficiency=0.85):
+def rows_for(tok_s, seconds, tokens_per_row=256, slots=1, efficiency=0.85):
     # Merged from self/cycle.py (fixed one-hour planner, superseded):
     # work quantum sized to measured tok/s so runners stay busy.
     if tok_s <= 0 or seconds <= 0 or tokens_per_row <= 0: raise ValueError("positive inputs")
@@ -28,7 +28,7 @@ MIN_MIN, MAX_MIN, PULSE_MAX, EVOL_MIN = 5, 60, 10, 15
 RUNNERS = 20
 ROLE_BOUNDS = {"generate": (6, 12), "curate": (2, 6), "eval": (2, 5),
                "quantize": (1, 1), "admin": (1, 1), "orchestrate": (1, 1)}
-ROWS_CAP = 200
+ROWS_CAP = 6
 
 def _clamp(v, lo, hi): return max(lo, min(hi, v))
 
@@ -45,7 +45,7 @@ def validate_plan(p):
     elif p["mode"] == "pulse" and m > PULSE_MAX: v.append("pulse >10")
     elif p["mode"] == "evolution" and m < EVOL_MIN: v.append("evolution <15")
     r = p.get("rows_per_shard")
-    if not isinstance(r, int) or isinstance(r, bool) or not 1 <= r <= ROWS_CAP: v.append("rows 1-200")
+    if not isinstance(r, int) or isinstance(r, bool) or not 1 <= r <= ROWS_CAP: v.append("rows 1-6")
     mix = p.get("role_mix") or {}
     if set(mix) != set(ROLE_BOUNDS): v.append("role_mix keys")
     else:
@@ -57,6 +57,8 @@ def validate_plan(p):
     if not isinstance(inp, dict) or not inp:
         v.append("inputs required (brakes cannot be verified without them)")
         inp = {}
+    if p["mode"] != "hold" and inp.get("failure_streak", 0) >= 1 and isinstance(r, int) and r > 2:
+        v.append("prior failed/unresolved cycle requires rows<=2")
     if inp.get("fallback_rate", 0) > 0.5 and p["mode"] == "evolution":
         v.append("fallback>0.5 cannot evolve")
     if inp.get("colab_available") is not True and p["mode"] == "evolution":
@@ -207,7 +209,7 @@ def decide(inp, proposal=None, history=None):
     if proposal:
         cand = {"mode": proposal.get("mode", mode),
                 "cycle_minutes": proposal.get("cycle_minutes", minutes),
-                "rows_per_shard": proposal.get("rows_per_shard", 20),
+                "rows_per_shard": proposal.get("rows_per_shard", 2 if i["failure_streak"] >= 1 else ROWS_CAP),
                 "role_mix": proposal.get("role_mix") or _role_mix(
                     proposal.get("mode", mode), i["eval_gain_slope"],
                     i["fallback_rate"], i["dataset_rows"]),
@@ -230,10 +232,11 @@ def decide(inp, proposal=None, history=None):
     assemble_min = max(2, minutes // 6)
     fleet_min = max(1, minutes - overhead - assemble_min)
     assemble_min = minutes - fleet_min  # overhead rides in assemble tail accounting
-    rows = _clamp(rows_for(i["tok_s"], fleet_min * 60), 1, ROWS_CAP)
+    rows = _clamp(math.floor(rows_for(i["tok_s"], fleet_min * 60) * 4 / 10), 1, ROWS_CAP)
+    if i["failure_streak"] >= 1: rows = min(rows, 2)
     mix = _role_mix(mode, i["eval_gain_slope"], i["fallback_rate"], i["dataset_rows"])
     if proposal_verdict == "adopted" and proposal:
-        if proposal.get("rows_per_shard"): rows = proposal["rows_per_shard"]
+        if proposal.get("rows_per_shard"): rows = min(rows, proposal["rows_per_shard"])
         if proposal.get("role_mix"): mix = proposal["role_mix"]
     plan = {"mode": mode, "cycle_minutes": minutes,
             "fleet_parallel_min": fleet_min,
@@ -253,7 +256,7 @@ def _decision_id(plan):
             "role_mix", "inputs") if k in plan}
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
 
-def inputs_from_ledger(entries, **overrides):
+def inputs_from_ledger(entries, *, current_generation=None, **overrides):
     """Measured inputs from ledger history: slope from child scores,
     fallback/dataset from last CYCLE entry's controller outcome."""
     cycles = [e for e in entries
@@ -264,8 +267,16 @@ def inputs_from_ledger(entries, **overrides):
     last = cycles[-1]["eval"] if cycles else {}
     outcome = last.get("controller_outcome") or {}
     streak = 0
-    for e in reversed(cycles):
-        if e["eval"]["verdict"] == "CYCLE_FAIL": streak += 1
+    if current_generation is None:
+        verdicts = [e["eval"]["verdict"] for e in reversed(cycles)]
+    else:
+        latest = {e["generation"]: e.get("eval", {}).get("verdict")
+                  for e in entries if type(e.get("generation")) is int
+                  and e["generation"] < current_generation
+                  and e.get("eval", {}).get("verdict") in ("RESERVED","CYCLE","CYCLE_FAIL")}
+        verdicts = [latest[g] for g in sorted(latest, reverse=True)]
+    for verdict in verdicts:
+        if verdict in ("CYCLE_FAIL", "RESERVED"): streak += 1
         else: break
     inp = {"eval_gain_slope": round(slope, 6),
            "fallback_rate": outcome.get("fallback_rate", 0.0),
@@ -311,7 +322,7 @@ if __name__ == "__main__":
     history = None
     if a.ledger and os.path.exists(a.ledger):
         entries = [json.loads(l) for l in open(a.ledger) if l.strip()]
-        inp = {**inputs_from_ledger(entries), **inp}
+        inp = {**inputs_from_ledger(entries,current_generation=a.generation), **inp}
         history = history_from_ledger(entries)
     if a.continuous: inp["continuous"] = a.continuous
     if a.daily_budget is not None and not (a.ledger and os.path.exists(a.ledger)):

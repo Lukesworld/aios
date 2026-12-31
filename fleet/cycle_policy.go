@@ -3,7 +3,7 @@ package main
 // Dynamic cycle bounds: model/controller proposes, Go disposes.
 // Mirror of self/dynamic_cycle.py validate_plan (defence in depth).
 // Bounds are constitution, not preference: 5-60min, pulse <=10,
-// evolution >=15, rows 1-200, role mix sums to 20 runners,
+// evolution >=15, rows 1-6, role mix sums to 20 runners,
 // fallback>0.5 or no Colab heart can never evolve, hold = 0min.
 
 import (
@@ -66,8 +66,8 @@ func ValidateCyclePlan(p CyclePlan) error {
 			return fmt.Errorf("evolution %d < 15", p.CycleMinutes)
 		}
 	}
-	if p.RowsPerShard < 1 || p.RowsPerShard > 200 {
-		return fmt.Errorf("rows_per_shard %d outside 1-200", p.RowsPerShard)
+	if p.RowsPerShard < 1 || p.RowsPerShard > 6 {
+		return fmt.Errorf("rows_per_shard %d outside 1-6", p.RowsPerShard)
 	}
 	if len(p.RoleMix) != len(roleBounds) {
 		return fmt.Errorf("role_mix must have exactly %d roles", len(roleBounds))
@@ -88,6 +88,9 @@ func ValidateCyclePlan(p CyclePlan) error {
 	}
 	if p.Inputs == nil {
 		return fmt.Errorf("inputs required: brakes cannot be verified without them")
+	}
+	if p.Mode != "hold" && p.Inputs.FailureStreak >= 1 && p.RowsPerShard > 2 {
+		return fmt.Errorf("prior failed/unresolved cycle requires rows<=2")
 	}
 	if p.Mode == "evolution" {
 		if p.Inputs.FallbackRate > 0.5 {
