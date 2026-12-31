@@ -1,231 +1,68 @@
-name: evolve
+# One-off recovery branch only. Never merge this replacement into main;
+# normal evolve.yml remains the default-branch workflow.
+name: evolve (generation 0 curation recovery)
 on:
   workflow_dispatch:
     inputs:
       seed: {required: false, default: "0"}
       generation: {required: true, default: "0"}
-      rows_per_shard: {required: false, default: "0",
-                      description: "0 = dynamic controller decides from measured state"}
-      cycle_minutes: {required: false, default: "auto",
-                      description: "auto = dynamic controller decides 5-60; integer = model/human proposal, bounds-validated"}
-      require_model: {required: false, default: "false",
-                      description: "true = hard-fail if model generation unavailable (no fallback)"}
+      rows_per_shard: {required: false, default: "0"}
+      cycle_minutes: {required: false, default: "auto"}
+      require_model: {required: false, default: "true"}
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: evolve
   cancel-in-progress: false
 env:
-  GEN: ${{ inputs.generation }}
-  ROWS_IN: ${{ inputs.rows_per_shard }}
-  CYCLE_IN: ${{ inputs.cycle_minutes }}
-  SEED: ${{ inputs.seed }}
-  MAX_GEN: ${{ vars.MAX_GENERATIONS || '100' }}
-  DAILY: ${{ vars.DAILY_CYCLE_BUDGET || '8' }}
-  ENABLED: ${{ vars.CONTINUOUS || 'off' }}
-  STRICT: ${{ inputs.require_model }}
+  GEN: '0'
+  ROWS: '6'
   MODEL_FILE: qwen2.5-coder-14b-instruct-q4_k_m.gguf
   MODEL_URL: https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct-GGUF/resolve/main/qwen2.5-coder-14b-instruct-q4_k_m.gguf
-  FALLBACK_SHA256: ${{ vars.FALLBACK_SHA256 }}
+  MODEL_SHA256: c1e659736d89ac1065fb495330fb824d94001974a4bfa78e7270e43476a8d940
   FALLBACK_FILE: qwen2.5-coder-7b-instruct-q4_k_m.gguf
-  FALLBACK_URL: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/qwen2.5-coder-7b-instruct-q4_k_m.gguf
   MODEL_DIR: /home/runner/.cache/aios-models
   LLAMA_DIR: /home/runner/.cache/llama.cpp
   ADAPTER_PATH: /home/runner/.cache/aios-models/adapter.gguf
+  LLAMA_CLI: /home/runner/.cache/llama.cpp/llama-cli
+  MODEL_PATH: /home/runner/.cache/aios-models/qwen2.5-coder-14b-instruct-q4_k_m.gguf
 jobs:
-  reserve:
-    # NEXT+RESERVED: reservation is committed and PUSHED before any
-    # fleet work or dispatch. Duplicate dispatchers see RESERVED and
-    # stand down (brake --purpose dispatch refuses reserved gens).
-    if: github.event.repository.fork == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_attempt == 1
-    permissions: {contents: write}
+  recover-source:
     runs-on: ubuntu-latest
-    outputs:
-      allow: ${{ steps.cycle.outputs.allow || 'false' }}
-      cycle_minutes: ${{ steps.cycle.outputs.cycle_minutes }}
-      rows_per_shard: ${{ steps.cycle.outputs.rows_per_shard }}
-      mode: ${{ steps.cycle.outputs.mode }}
-      decision_id: ${{ steps.cycle.outputs.decision_id }}
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {ref: "${{ github.event.repository.default_branch }}"}
-      - id: check
-        run: |
-          [[ $GEN =~ ^(0|[1-9][0-9]{0,8})$ && $ROWS_IN =~ ^(0|[1-9][0-9]{0,2})$ && $ROWS_IN -le 200 ]]
-          [[ $CYCLE_IN == auto || $CYCLE_IN =~ ^([5-9]|[1-5][0-9]|60)$ ]]
-          [[ $SEED =~ ^(0|[1-9][0-9]{0,9})$ && $SEED -le 2147483647 ]]
-          [[ $STRICT == true || $STRICT == false ]]
-          python3 tools/brake.py --purpose reserve --generation "$GEN" --max-generations "$MAX_GEN" --daily-budget "$DAILY" --continuous "$ENABLED"
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: {go-version: '1.27.5'}
-      - id: cycle
-        if: steps.check.outputs.allow == 'true'
-        # Dynamic cycle: system decides timeframe from measured ledger
-        # state (slope/fallback/dataset/streak); explicit inputs are a
-        # proposal, adopted only inside bounds. Go validates the plan.
-        run: |
-          python3 - <<'PY'
-          import json, os
-          prop = {}
-          if os.environ["CYCLE_IN"] != "auto":
-              m = int(os.environ["CYCLE_IN"])
-              prop = {"mode": "pulse" if m <= 10 else "evolution", "cycle_minutes": m}
-          if int(os.environ["ROWS_IN"]) > 0:
-              prop["rows_per_shard"] = int(os.environ["ROWS_IN"])
-              prop.setdefault("mode", "evolution"); prop.setdefault("cycle_minutes", 60)
-          json.dump(prop, open("cycle-proposal.json", "w"))
-          PY
-          python3 self/dynamic_cycle.py --ledger ledger/ledger.jsonl --continuous "$ENABLED" --daily-budget "$DAILY" --max-generations "$MAX_GEN" --generation "$GEN" --proposal cycle-proposal.json --github-output > cycle-plan.json
-          cat cycle-plan.json
-          go run ./fleet --validate-cycle cycle-plan.json
-      - if: steps.check.outputs.allow == 'true' && steps.cycle.outputs.allow == 'true'
-        run: |
-          already=$(PYTHONPATH=tools python3 -c '
-          from ledger import load
-          import os
-          gen=int(os.environ["GEN"])
-          latest={}
-          for e in load("ledger/ledger.jsonl"): latest[e["generation"]]=e
-          print("yes" if latest.get(gen,{}).get("eval",{}).get("verdict")=="RESERVED" else "no")')
-          if [[ $already == no ]]; then
-            git config user.name fleet
-            git config user.email fleet@newmanventures.io
-            python3 tools/ledger.py --ledger ledger/ledger.jsonl --generation "$GEN" --eval '{"verdict":"RESERVED","pending":true}'
-            git add ledger/ledger.jsonl
-            git commit -m "Reserve generation $GEN"
-            source tools/retry.sh
-            retry git push
-          else
-            echo "generation $GEN already RESERVED and pushed before dispatch"
-          fi
-  fleet:
-    needs: reserve
-    env:
-      ROWS: ${{ needs.reserve.outputs.rows_per_shard }}
-      CYCLE_MINUTES: ${{ needs.reserve.outputs.cycle_minutes }}
-      CYCLE_MODE: ${{ needs.reserve.outputs.mode }}
-    if: needs.reserve.outputs.allow == 'true' && github.run_attempt == 1
-    permissions: {contents: read}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {shard: 0, role: generate}
-          - {shard: 1, role: generate}
-          - {shard: 2, role: generate}
-          - {shard: 3, role: generate}
-          - {shard: 4, role: generate}
-          - {shard: 5, role: generate}
-          - {shard: 6, role: generate}
-          - {shard: 7, role: generate}
-          - {shard: 8, role: generate}
-          - {shard: 9, role: generate}
-          - {shard: 14, role: eval}
-          - {shard: 15, role: eval}
-          - {shard: 16, role: eval}
-          - {shard: 17, role: quantize}
-          - {shard: 18, role: admin}
-          - {shard: 19, role: orchestrate}
-    runs-on: ubuntu-latest
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false}
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: {go-version: '1.27.5'}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: {node-version: '26.15.1'}
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with: {python-version: '3.15.3'}
-      - uses: ./.github/actions/model-setup
-        with: {shard: "${{ matrix.shard }}", model_sha256: "${{ vars.MODEL_SHA256 }}", adapter_sha256: "${{ vars.ADAPTER_SHA256 }}", adapter_url: "${{ vars.ADAPTER_URL }}"}
-      - name: Same-model shard work (role by matrix, silent ladder, retries)
+      - name: Inference parser and curator regression tests
+        run: python3 tools/test_model_shard.py
+      - name: Refuse unexpected dispatch and recover the exact original archives
         env:
-          LLAMA_CLI: /home/runner/.cache/llama.cpp/llama-cli
-          MODEL_PATH: /home/runner/.cache/aios-models/qwen2.5-coder-14b-instruct-q4_k_m.gguf
+          GH_TOKEN: ${{ github.token }}
+          SEED_IN: ${{ inputs.seed }}
+          GEN_IN: ${{ inputs.generation }}
+          ROWS_IN: ${{ inputs.rows_per_shard }}
+          CYCLE_IN: ${{ inputs.cycle_minutes }}
+          STRICT_IN: ${{ inputs.require_model }}
+          REPOSITORY_FORK: ${{ github.event.repository.fork }}
         run: |
-          EXTRA=""
-          if [ "$STRICT" = "true" ]; then EXTRA="--require-model"; fi
-          export FALLBACK_MODEL_PATH="$RUNNER_TEMP/$FALLBACK_FILE"
-          timeout --signal=TERM --kill-after=5s 900s python3 data/model_shard.py --runner-fallback --seed "$((SEED*20+${{ matrix.shard }}))" --timeout 300 \
-            --role ${{ matrix.role }} --count "$ROWS" --generation "$GEN" \
-            --out shard-${{ matrix.shard }}.jsonl $EXTRA
-          python3 - "shard-${{ matrix.shard }}.jsonl" <<'PY'
-          import json,re,sys
-          for line in open(sys.argv[1]):
-              if re.search(r"gh[pousr]_|github_pa[t]_|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY",json.loads(line)["text"]):
-                  sys.exit("secret-like output withheld")
-          PY
-      - name: Eval role - candidates from exact shipped combo
-        if: matrix.role == 'eval'
-        env:
-          LLAMA_CLI: /home/runner/.cache/llama.cpp/llama-cli
-          MODEL_PATH: /home/runner/.cache/aios-models/qwen2.5-coder-14b-instruct-q4_k_m.gguf
-        run: |
-          export FALLBACK_MODEL_PATH="$RUNNER_TEMP/$FALLBACK_FILE"
-          EXTRA=""
-          if [ "$STRICT" = "true" ]; then EXTRA="--require-model"; fi
-          # shard 14 = parent combo (no adapter); 15/16 = child combo
-          # (parent GGUF + adapter GGUF --lora). Same prompts, same
-          # decoding: the gate judges the exact shipped artefact.
-          if [[ ${{ matrix.shard }} == 14 ]]; then
-            timeout --signal=TERM --kill-after=5s 1800s python3 data/model_shard.py --seed "$SEED" --timeout 300 --role eval \
-              --generation "$GEN" --lora /nonexistent \
-              --eval-candidates eval/heldout.jsonl --out eval-candidates-parent.jsonl $EXTRA
-          else
-            timeout --signal=TERM --kill-after=5s 1800s python3 data/model_shard.py --seed "$SEED" --timeout 300 --role eval \
-              --generation "$GEN" \
-              --eval-candidates eval/heldout.jsonl --out eval-candidates-child-${{ matrix.shard }}.jsonl $EXTRA
-          fi
-          bash tools/smoke.sh > eval-shard-${{ matrix.shard }}.json
-      - name: Quantize role - GGUF split <2GB parts, hash-verify, delete on consumption
-        if: matrix.role == 'quantize'
-        run: |
-          SRC="$MODEL_DIR/$MODEL_FILE"
-          [[ -s "$SRC" ]] || SRC="$RUNNER_TEMP/$FALLBACK_FILE"
-          if [[ -s "$SRC" ]]; then
-            python3 tools/split_check.py "$SRC" > quantize-source.sha256
-          else
-            echo "no GGUF present; quantize rung fell back silently" > quantize-parts.sha256
-          fi
-          if [[ -s "$ADAPTER_PATH" ]]; then
-            sha256sum "$ADAPTER_PATH" > quantize-adapter.sha256
-          fi
-      - name: Admin role - fleet policy + ledger/shared-memory verification
-        if: matrix.role == 'admin'
-        run: |
-          source tools/retry.sh
-          retry go run ./fleet
-          go test ./fleet/ -race -count=1
-          node --test js/test_workers.mjs delivery/test_delivery.mjs
-          python3 tools/minhash.py --self-test && python3 tools/metrics.py && python3 eval/harness.py
-          set -o pipefail
-          python3 -m unittest discover self 2>&1 | tail -1
-          python3 tools/shared_memory.py --self-test
-          python3 orchestrator/orchestrate.py --self-test > /dev/null
-          for m in architecture curriculum memory_consolidation goals_eval embodiment identity lifecycle dynamic_cycle; do python3 self/$m.py --self-test > /dev/null; done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          [[ "$GITHUB_REPOSITORY" == "Lukesworld/aios" && "$REPOSITORY_FORK" == false ]]
+          [[ "$GITHUB_REF" == refs/heads/repair/gen0-recovery-20261231 && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$SEED_IN" == 0 && "$GEN_IN" == 0 && "$ROWS_IN" == 0 && "$CYCLE_IN" == auto && "$STRICT_IN" == true ]]
+          python3 tools/recover_gen0.py fetch
+          python3 tools/recover_gen0.py prepare
+      - name: Regression tests using preserved source archives and mocked verdicts only
+        run: python3 tools/test_recover_gen0.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: shard-${{ matrix.shard }}
+          name: recovery-source-gen0
+          path: raw-source/
           retention-days: 90
-          path: |
-            shard-${{ matrix.shard }}.jsonl
-            shard-${{ matrix.shard }}.jsonl.provenance.json
-            quantize-*.sha256
-            eval-shard-*.json
-            eval-candidates-*.jsonl
-            eval-candidates-*.jsonl.provenance.json
           if-no-files-found: error
   curate:
-    env:
-      ROWS: ${{ needs.reserve.outputs.rows_per_shard }}
-    # Wave 2: curators receive REAL generator rows via artefacts and
-    # return verdicts bound by source id+hash. Assemble admits only
-    # APPROVEd generator rows. Width tradeoff: 16+4 sequential waves
-    # instead of 20 parallel theatre.
-    needs: [reserve, fleet]
-    if: github.run_attempt == 1
-    permissions: {contents: read}
+    needs: recover-source
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -234,141 +71,98 @@ jobs:
           - {shard: 11, partition: "1/4"}
           - {shard: 12, partition: "2/4"}
           - {shard: 13, partition: "3/4"}
-    runs-on: ubuntu-latest
-    timeout-minutes: 55
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: {pattern: shard-*, path: incoming, merge-multiple: true}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: recovery-source-gen0, path: raw-source}
+      - name: Reverify and normalize source from immutable archives
+        run: python3 tools/recover_gen0.py prepare
       - uses: ./.github/actions/model-setup
-        with: {shard: "${{ matrix.shard }}", model_sha256: "${{ vars.MODEL_SHA256 }}", adapter_sha256: "${{ vars.ADAPTER_SHA256 }}", adapter_url: "${{ vars.ADAPTER_URL }}"}
-      - name: Curate real generator rows (verdict per source row)
-        env:
-          LLAMA_CLI: /home/runner/.cache/llama.cpp/llama-cli
-          MODEL_PATH: /home/runner/.cache/aios-models/qwen2.5-coder-14b-instruct-q4_k_m.gguf
-        run: |
-          EXTRA=""
-          if [ "$STRICT" = "true" ]; then EXTRA="--require-model"; fi
-          export FALLBACK_MODEL_PATH="$RUNNER_TEMP/$FALLBACK_FILE"
-          timeout --signal=TERM --kill-after=5s 1800s python3 data/model_shard.py --seed "$((SEED*20+${{ matrix.shard }}))" --timeout 300 \
-            --role curate --generation "$GEN" --input-dir incoming \
-            --partition "${{ matrix.partition }}" \
-            --out shard-${{ matrix.shard }}.jsonl $EXTRA
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: shard-${{ matrix.shard }}
-          retention-days: 90
+          shard: "${{ matrix.shard }}"
+          model_sha256: "${{ env.MODEL_SHA256 }}"
+          adapter_sha256: ""
+          adapter_url: ""
+      - name: Require exact original base and real curator verdicts
+        env:
+          AIOS_ATTEMPTS: '2'
+        run: |
+          [[ -x "$LLAMA_CLI" && -s "$MODEL_PATH" ]]
+          echo "$MODEL_SHA256  $MODEL_PATH" | sha256sum --check --strict
+          [[ ! -e "$ADAPTER_PATH" ]]
+          export FALLBACK_MODEL_PATH=/nonexistent
+          timeout --signal=TERM --kill-after=5s 1800s python3 data/model_shard.py \
+            --seed "${{ matrix.shard }}" --role curate --generation 0 \
+            --input-dir incoming --partition "${{ matrix.partition }}" \
+            --max-tokens 24 --timeout 100 --lora /nonexistent --require-model \
+            --out shard-${{ matrix.shard }}.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: recovery-curator-${{ matrix.shard }}
           path: |
             shard-${{ matrix.shard }}.jsonl
             shard-${{ matrix.shard }}.jsonl.provenance.json
+          retention-days: 90
           if-no-files-found: error
   assemble:
-    needs: [reserve, fleet, curate]
-    env:
-      ROWS: ${{ needs.reserve.outputs.rows_per_shard }}
-      CYCLE_MINUTES: ${{ needs.reserve.outputs.cycle_minutes }}
-      CYCLE_MODE: ${{ needs.reserve.outputs.mode }}
-      DECISION_ID: ${{ needs.reserve.outputs.decision_id }}
-    if: github.run_attempt == 1
-    permissions: {contents: write}
+    needs: [recover-source, curate]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {ref: "${{ github.event.repository.default_branch }}"}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: {pattern: shard-*, path: incoming, merge-multiple: true}
-      - name: Merge, curate-gate, hash dataset + provenance manifest
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: recovery-source-gen0, path: raw-source}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {pattern: recovery-curator-*, path: verdicts, merge-multiple: true}
+      - name: Recheck live unchanged reservation before assembly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/recover_gen0.py live-reservation
+      - name: Independently verify every exact curator verdict and assemble
         run: |
+          python3 tools/recover_gen0.py prepare
+          python3 tools/recover_gen0.py verify-curators --report recovery-curation.json
           python3 tools/assemble.py
           sha256sum dataset.jsonl > dataset.sha256
-          python3 orchestrator/orchestrate.py --validate next-proposal.json
-          go run ./fleet --validate next-proposal.json
-          # Exact shipped combo gate: parent candidates (parent GGUF)
-          # vs child candidates (parent GGUF + adapter GGUF --lora),
-          # tiered v2 held-out, execution-scored. Smoke is fallback
-          # only when candidates are absent, and can never PROMOTE.
-          if [[ -s incoming/eval-candidates-parent.jsonl && -s incoming/eval-candidates-child-15.jsonl ]]; then
-            python3 eval/eval.py --parent incoming/eval-candidates-parent.jsonl \
-              --child incoming/eval-candidates-child-15.jsonl > eval.json || true
-          else
-            bash tools/smoke.sh > eval.json
-          fi
-          cat eval.json
-          for file in dataset.jsonl dataset.manifest.json eval.json next-plan.json next-proposal.json; do
-            python3 tools/shared_memory.py put "$file" --kind "$file" --generation "$GEN"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          m = json.loads(Path("dataset.manifest.json").read_text())
+          if not 0 < m["rows"] <= 60 or m["shards"] != 20:
+              raise SystemExit("invalid recovered dataset")
+          Path("eval.json").write_text(json.dumps({
+              "verdict": "HOLD_PARENT", "eval_version": "recovery-hold",
+              "parent": None, "child": None, "evaluation_executed": False,
+              "reason": "Prior candidate outputs retain CLI framing; generation zero has no trained child. Independent post-training evaluation required."
+          }, sort_keys=True) + "\n")
+          PY
+          # No candidate code execution, no inference beyond curators, no next-generation dispatch.
+          for file in dataset.jsonl dataset.manifest.json eval.json recovery-source.json recovery-curation.json; do
+            python3 tools/shared_memory.py put "$file" --kind "$file" --generation 0
           done
           python3 tools/shared_memory.py verify
           python3 tools/shared_memory.py list > shared-memory-manifest.jsonl
+          cp ledger/ledger.jsonl proposed-ledger.jsonl
           H=$(cut -d' ' -f1 dataset.sha256)
           HEAD_HASH=$(python3 -c 'import json;print(json.loads(open("shared-memory/index.jsonl").readlines()[-1])["entry_hash"])')
-          EVAL_JSON=$(python3 -c '
-          import json,os
-          ev=json.load(open("eval.json"))
-          head=json.loads(open("shared-memory/index.jsonl").readlines()[-1])["entry_hash"]
-          man=json.load(open("dataset.manifest.json"))
-          rungs=man.get("rung_counts",{}); tot=max(1,sum(rungs.values()))
-          print(json.dumps({"verdict":"CYCLE","training_pending":True,"gate":ev.get("verdict"),
-            "parent":ev.get("parent"),"child":ev.get("child"),
-            "eval_version":ev.get("eval_version"),"shared_head":head,
-            "controller":{"mode":os.environ.get("CYCLE_MODE"),
-              "cycle_minutes":int(os.environ.get("CYCLE_MINUTES") or 0),
-              "decision_id":os.environ.get("DECISION_ID"),"generation":int(os.environ.get("GEN") or 0)},
-            "controller_outcome":{
-              "eval_gain":(ev.get("child") or 0)-(ev.get("parent") or 0)
-                if isinstance(ev.get("child"),(int,float)) else 0,
-              "fallback_rate":round(1-rungs.get("model-14b",0)/tot,4),
-              "dataset_rows":man.get("rows",0),
-              "accepted_per_runner_hour":round(man.get("rows",0)/(20*max(1,int(os.environ.get("CYCLE_MINUTES") or 60))/60),2)}}))')
-          python3 tools/ledger.py --ledger ledger/ledger.jsonl --generation "$GEN" --data-hash "$H" --artefact-hash "$HEAD_HASH" --eval "$EVAL_JSON"
-          python3 tools/ledger.py --ledger ledger/ledger.jsonl --verify
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          EVAL_JSON=$(python3 -c 'import json,os; m=json.load(open("dataset.manifest.json")); print(json.dumps({"verdict":"CYCLE","training_pending":True,"gate":"HOLD_PARENT","parent":None,"child":None,"eval_version":"recovery-hold","recovery_source_run":52919033685,"recovery_run_id":os.environ["GITHUB_RUN_ID"],"controller_outcome":{"dataset_rows":m["rows"],"fallback_rate":0.0}}))')
+          python3 tools/ledger.py --ledger proposed-ledger.jsonl --generation 0 --data-hash "$H" --artefact-hash "$HEAD_HASH" --eval "$EVAL_JSON"
+          python3 tools/ledger.py --ledger proposed-ledger.jsonl --verify
+          echo "DATASET CANDIDATE ONLY: proposed ledger requires separate review and publication. No training or promotion occurred."
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: dataset-gen${{ inputs.generation }}
+          name: recovered-dataset-gen0
           retention-days: 90
+          if-no-files-found: error
           path: |
             dataset.jsonl
             dataset.sha256
             dataset.manifest.json
             eval.json
-            next-plan.json
-            next-proposal.json
+            recovery-source.json
+            recovery-curation.json
             shared-memory/
             shared-memory-manifest.jsonl
-            ledger/ledger.jsonl
-      - id: finish
-        run: |
-          git config user.name fleet
-          git config user.email fleet@newmanventures.io
-          git add ledger/ledger.jsonl
-          git commit -m "Complete generation $GEN"
-          source tools/retry.sh
-          retry git push
-          python3 tools/brake.py --purpose dispatch --generation "$((GEN+1))" --max-generations "$MAX_GEN" --daily-budget "$DAILY" --continuous "$ENABLED"
-      - name: Prepare verified supervised Colab handoff
-        run: |
-          python3 tools/make_colab_handoff.py --generation "$GEN" --run-id "$GITHUB_RUN_ID" --out colab-handoff
-          python3 tools/handoff_state.py --ledger ledger/ledger.jsonl --generation "$GEN" --handoff colab-handoff > colab-handoff/status.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: colab-handoff-gen${{ inputs.generation }}
-          path: colab-handoff/
-          retention-days: 3
-          if-no-files-found: error
-      - id: reserve-next
-        if: steps.finish.outputs.allow == 'true'
-        run: |
-          # RESERVED for NEXT generation, pushed BEFORE dispatch.
-          # If this push fails the job fails and dispatch never runs.
-          python3 tools/ledger.py --ledger ledger/ledger.jsonl --generation "$((GEN+1))" --eval '{"verdict":"RESERVED","pending":true}'
-          git add ledger/ledger.jsonl
-          git commit -m "Reserve generation $((GEN+1))"
-          source tools/retry.sh
-          retry git push
-      - if: steps.finish.outputs.allow == 'true' && steps.reserve-next.outcome == 'success'
-        env: {GH_TOKEN: "${{ secrets.FLEET_PAT }}"}
-        run: |
-          read -r seed count < <(python3 -c 'import json;p=json.load(open("next-proposal.json"))["params"];print(p["seed"],p["count"])')
-          source tools/retry.sh
-          retry gh workflow run evolve.yml -f generation="$((GEN+1))" -f seed="$seed" -f rows_per_shard=0 -f cycle_minutes=auto -f require_model="$STRICT"
+            proposed-ledger.jsonl

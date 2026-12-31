@@ -26,6 +26,7 @@ jobs:
           python3 tools/test_training_receipt.py
           python3 tools/test_handoff_state.py
           python3 tools/test_training_gate.py
+          python3 tools/test_model_shard.py
           python3 notebook/test_notebook_receipt.py
           go test ./fleet/ -count=1
       - name: Verify supervised notebook handoff with pinned source
