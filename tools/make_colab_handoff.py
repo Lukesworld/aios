@@ -24,17 +24,32 @@ def create(root, out, generation, commit, run_id):
     declared=(root/"dataset.sha256").read_text().split()
     if not payload or not declared or declared[0] != digest:
         raise ValueError("dataset hash mismatch")
+    selected=[]
+    for line in payload.splitlines():
+        row=json.loads(line)
+        if row["role"] in ("generate","curate") and row["rung"]=="model-14b":
+            if any(type(row[k]) is not str or not row[k].strip() for k in ("topic","text")):
+                raise ValueError("invalid training row")
+            selected.append({"prompt":row["topic"],"completion":row["text"]})
+    if not selected: raise ValueError("no eligible model-generated rows")
+    selected_sha=hashlib.sha256(json.dumps(selected,sort_keys=True).encode()).hexdigest()
     ledger=root/"ledger/ledger.jsonl"
     entries=load(str(ledger))
     matches=[e for e in entries if type(e.get("generation")) is int and e.get("generation")==generation and e.get("eval",{}).get("verdict")=="CYCLE"]
     if len(matches)!=1 or matches[0].get("data_hash")!=digest:
         raise ValueError("missing, ambiguous or mismatched CYCLE receipt")
+    training_run_id=hashlib.sha256(f"{commit}:{run_id}:{generation}:{digest}".encode()).hexdigest()[:32]
     n=json.loads((root/"notebook/colab-complete.ipynb").read_text())
     source="".join(n["cells"][1]["source"])
     needle="pinned = '"+PIN+"'"
     if source.count(needle)!=1:
         raise ValueError("notebook template pin mismatch")
     n["cells"][1]["source"]=source.replace(needle,"pinned = '"+commit+"'").splitlines(True)
+    cell8="".join(n["cells"][8]["source"])
+    marker="training_run_id=os.environ.get('AIOS_TRAINING_RUN_ID','')"
+    if cell8.count(marker)!=1: raise ValueError("training correlation marker mismatch")
+    # Correlation ID is not a credential. It is set by the originating Action.
+    n["cells"][8]["source"]=cell8.replace(marker,"training_run_id = '"+training_run_id+"'").splitlines(True)
     for i, cell in enumerate(n["cells"]):
         if cell["cell_type"]=="code": compile("".join(cell["source"]),f"cell {i}","exec")
     out.mkdir(parents=True,exist_ok=False)
@@ -44,9 +59,10 @@ def create(root, out, generation, commit, run_id):
     (out/"colab-complete.ipynb").write_text(json.dumps(n,indent=1,ensure_ascii=True)+"\n")
     instructions=(root/"notebook/SUPERVISED.md").read_text().replace(PIN,commit)
     (out/"SUPERVISED.md").write_text(instructions)
+    shutil.copyfile(root/"notebook/TRAINING_RETURN.md",out/"TRAINING_RETURN.md")
     hashes={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in out.iterdir()}
     manifest={"schema":"aios-colab-handoff-v1","source_commit":commit,"run_id":str(run_id),"generation":generation,
-              "dataset_sha256":digest,"cycle_receipt":matches[0]["entry_hash"],"files":hashes,
+              "dataset_sha256":digest,"selected_dataset_sha256":selected_sha,"training_run_id":training_run_id,"cycle_receipt":matches[0]["entry_hash"],"files":hashes,
               "gpu_execution":"user-supervised","promotion":"HOLD_PARENT"}
     (out/"handoff.json").write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n")
     return manifest

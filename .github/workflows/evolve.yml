@@ -309,7 +309,7 @@ jobs:
           head=json.loads(open("shared-memory/index.jsonl").readlines()[-1])["entry_hash"]
           man=json.load(open("dataset.manifest.json"))
           rungs=man.get("rung_counts",{}); tot=max(1,sum(rungs.values()))
-          print(json.dumps({"verdict":"CYCLE","gate":ev.get("verdict"),
+          print(json.dumps({"verdict":"CYCLE","training_pending":True,"gate":ev.get("verdict"),
             "parent":ev.get("parent"),"child":ev.get("child"),
             "eval_version":ev.get("eval_version"),"shared_head":head,
             "controller":{"mode":os.environ.get("CYCLE_MODE"),
@@ -347,7 +347,9 @@ jobs:
           retry git push
           python3 tools/brake.py --purpose dispatch --generation "$((GEN+1))" --max-generations "$MAX_GEN" --daily-budget "$DAILY" --continuous "$ENABLED"
       - name: Prepare verified supervised Colab handoff
-        run: python3 tools/make_colab_handoff.py --generation "$GEN" --run-id "$GITHUB_RUN_ID" --out colab-handoff
+        run: |
+          python3 tools/make_colab_handoff.py --generation "$GEN" --run-id "$GITHUB_RUN_ID" --out colab-handoff
+          python3 tools/handoff_state.py --ledger ledger/ledger.jsonl --generation "$GEN" --handoff colab-handoff > colab-handoff/status.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: colab-handoff-gen${{ inputs.generation }}

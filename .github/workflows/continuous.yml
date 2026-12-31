@@ -26,7 +26,7 @@ jobs:
           from ledger import load
           latest={}
           for e in load("ledger/ledger.jsonl"): latest[e["generation"]]=e
-          done=[g for g,e in latest.items() if e["eval"]["verdict"] in ("CYCLE","CYCLE_FAIL")]
+          done=[g for g,e in latest.items() if e["eval"]["verdict"] in ("CYCLE","CYCLE_FAIL","TRAINING_REVIEWED")]
           print(max(done,default=-1)+1)')
           python3 tools/brake.py --purpose dispatch --generation "$next" --max-generations "$MAX_GEN" --daily-budget "$DAILY" --continuous "$ENABLED"
           echo "next=$next" >> "$GITHUB_OUTPUT"

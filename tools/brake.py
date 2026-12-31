@@ -24,7 +24,7 @@ Backoff counts trailing completed CYCLE_FAIL generations.
 Exit 0 always: a brake is a decision, not a job failure. A corrupt
 ledger raises (fail-closed: no dispatch on unverified history).
 """
-import argparse, json, os, sys, time
+import argparse, json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ledger import load
 
@@ -35,8 +35,26 @@ def decide(entries, generation, max_generations, daily_budget, continuous, purpo
         latest[e["generation"]] = e
         if str(e.get("eval", {}).get("verdict", "")) == "RESERVED":
             reserved_at[e["generation"]] = e.get("ts", 0)
+    # New CYCLE entries mean dataset ready, not training complete. A later
+    # owner-controlled independent review record may release the next cycle.
+    # Hash binding is evidence; this function grants no write or model authority.
+    pending = {}
+    for e in entries:
+        g=e["generation"]; ev=e.get("eval",{}); verdict=ev.get("verdict")
+        if verdict=="CYCLE" and ev.get("training_pending") is True:
+            pending[g]=e.get("entry_hash")
+        elif verdict=="TRAINING_REVIEWED":
+            if (g not in pending or not pending[g] or ev.get("cycle_receipt")!=pending[g]
+                or not re.fullmatch(r"[0-9a-f]{64}",str(ev.get("training_receipt_sha256","")))
+                or ev.get("review_verdict")!="HOLD_PARENT"):
+                return False,"invalid or unbound training review"
+            del pending[g]
+        elif verdict=="CYCLE_FAIL":
+            pending.pop(g,None)
+    if pending:
+        return False, "await independently reviewed supervised training return"
     completed = [g for g, e in latest.items()
-                 if str(e.get("eval", {}).get("verdict", "")) in ("CYCLE", "CYCLE_FAIL")]
+                 if str(e.get("eval", {}).get("verdict", "")) in ("CYCLE", "CYCLE_FAIL", "TRAINING_REVIEWED")]
     expected = max(completed, default=-1) + 1
     reserved = [g for g, e in latest.items()
                 if str(e.get("eval", {}).get("verdict", "")) == "RESERVED"]

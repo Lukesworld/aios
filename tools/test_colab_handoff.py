@@ -8,7 +8,7 @@ class Handoff(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d); (root/"ledger").mkdir(); (root/"notebook").mkdir()
             source=Path(__file__).resolve().parents[1]/"notebook"
-            for name in ("colab-complete.ipynb","SUPERVISED.md"):
+            for name in ("colab-complete.ipynb","SUPERVISED.md","TRAINING_RETURN.md"):
                 shutil.copyfile(source/name,root/"notebook"/name)
             data=b'{"role":"generate","rung":"model-14b","topic":"add","text":"a+b"}\n'
             digest=hashlib.sha256(data).hexdigest()
