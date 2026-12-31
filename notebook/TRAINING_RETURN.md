@@ -15,8 +15,13 @@ Only trainer.train(), measured global-step agreement and loss validation,
 then save_model()/tokenizer save, adapter presence and hash verification
 lead to training-return.json. The manifest includes only bounded local
 telemetry and the two PEFT adapter files, not tokens, prompts or secrets.
-Download the manifest and adapter files manually if authorized; don't
-upload or publish automatically.
+Session-local mode keeps the manifest and adapter files local. With the
+explicit supervised AIOS_SAVE_DRIVE=1 opt-in, the verified receipt and two
+PEFT adapter files are automatically copied into the exact private
+generation/correlation folder documented in SUPERVISED.md. The private
+return manifest binds those bytes to the expected model revision, training
+configuration and package versions, but is still not training attestation.
+No sharing, GitHub publication or promotion is performed.
 
 Offline verification:
   from tools.training_receipt import verify_receipt
@@ -40,8 +45,16 @@ solely on this manifest or on any fixture output.
 Tests:
   python test_training_receipt.py
   python test_notebook_receipt.py
+  python tools/test_training_checkpoint.py
+  python notebook/test_notebook_drive.py
 12 pure-CPU tests cover positive, missing, stale, modified/linked files,
 invalid telemetry, duplicate keys, non-overwrite, and seed/fleet
 separation. Complete actual notebook cell8 exercised with mocked trainer,
 tokenizer and paths for successful fixture, trainer failure, and missing
 weights. Fixtures are synthetic, not training evidence.
+
+The supervised recovery tests use synthetic files and mocked Trainer/Drive
+calls. The complete cell 8 interruption fixture saves a checkpoint, refuses
+missing/wrong independently retained anchors, restores verified local state,
+saves a final candidate and refuses replay. It does not deserialize real
+optimizer pickle data or prove a live Drive mount/GPU run.

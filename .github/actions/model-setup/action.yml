@@ -5,9 +5,8 @@ description: >-
   recorded provenance hash -- never invented in code) and the cache
   key binds to that hash: aios-parent-q4km-<sha256>. Restored bytes
   are re-hashed before use; mismatch deletes and re-downloads.
-  Without a pinned hash there is NO parent cache: each runner
-  downloads (~180GB fleet/cycle, the Codex tradeoff) and records the
-  observed sha256 in provenance so a human can pin it. Cache archive
+  A pinned hash is mandatory; the trusted normal workflow binds it
+  to the reservation so resumed workers cannot change model identity. Cache archive
   + extracted model can peak ~18GB on a 14GB disk, so cache steps are
   continue-on-error and correctness never depends on a cache hit.
   Adapter GGUF (~25MB) caches under generation+hash key
@@ -27,36 +26,13 @@ runs:
       with:
         path: ${{ env.MODEL_DIR }}/${{ env.MODEL_FILE }}
         key: aios-parent-q4km-${{ inputs.model_sha256 }}
-    - name: Fetch/verify primary weights
+    - name: Fetch/verify pinned parent weights (transient-only retry)
       shell: bash
       env:
         SHA: ${{ inputs.model_sha256 }}
+        SHARD: ${{ inputs.shard }}
       run: |
-        source tools/retry.sh
-        mkdir -p "$MODEL_DIR"
-        if [[ -s "$MODEL_DIR/$MODEL_FILE" && -n "$SHA" ]]; then
-          if [[ $SHA =~ ^[a-f0-9]{64}$ && $(sha256sum "$MODEL_DIR/$MODEL_FILE" | cut -d" " -f1) == "$SHA" ]]; then
-            echo "parent cache verified against pinned MODEL_SHA256"
-          else
-            echo "cached parent hash mismatch; discarding, re-downloading"
-            rm -f "$MODEL_DIR/$MODEL_FILE"
-          fi
-        fi
-        fetch_weights() (
-          tmp=$(mktemp "$MODEL_DIR/.weights.XXXXXX") || exit 1
-          trap 'rm -f "$tmp"' EXIT
-          curl --max-filesize 10000000000 -fsSL --connect-timeout 20 --max-time 900 -o "$tmp" "$MODEL_URL" &&
-            [[ $(head -c 4 "$tmp") == GGUF && $(stat -c%s "$tmp") -gt 8000000000 ]] &&
-            { [[ -z "$SHA" ]] || [[ $SHA =~ ^[a-f0-9]{64}$ && $(sha256sum "$tmp" | cut -d" " -f1) == "$SHA" ]]; } &&
-            mv "$tmp" "$MODEL_DIR/$MODEL_FILE"
-        )
-        if [[ ! -s "$MODEL_DIR/$MODEL_FILE" ]]; then
-          retry fetch_weights >/dev/null 2>&1 || true
-        fi
-        if [[ -s "$MODEL_DIR/$MODEL_FILE" ]]; then
-          echo "parent_sha256=$(sha256sum "$MODEL_DIR/$MODEL_FILE" | cut -d" " -f1)"
-          [[ -n "$SHA" ]] || echo "MODEL_SHA256 unpinned: no parent cache; pin observed hash in repo vars to enable verified-hash cache"
-        fi
+        python3 tools/fetch_model.py --url "$MODEL_URL" --model "$MODEL_DIR/$MODEL_FILE" --sha256 "$SHA" --shard "$SHARD" --marker recovery-marker/transient.json
     - name: Save parent GGUF to verified-hash cache (shard 0 only, pinned hash only)
       if: inputs.shard == '0' && inputs.model_sha256 != ''
       continue-on-error: true
@@ -71,39 +47,35 @@ runs:
       with:
         path: ${{ env.ADAPTER_PATH }}
         key: aios-adapter-gen${{ env.GEN }}-${{ inputs.adapter_sha256 }}
-    - name: Fetch/verify adapter GGUF (~25MB LoRA, parent rung only)
+    - name: Fetch/verify adapter GGUF (if configured)
       shell: bash
       env:
         ASHA: ${{ inputs.adapter_sha256 }}
         AURL: ${{ inputs.adapter_url }}
       run: |
-        source tools/retry.sh
-        mkdir -p "$(dirname "$ADAPTER_PATH")"
+        if [[ -z "$ASHA" && -z "$AURL" ]]; then
+          [[ ! -e "$ADAPTER_PATH" ]]
+          echo "no adapter configured"
+          exit 0
+        fi
+        [[ "$ASHA" =~ ^[a-f0-9]{64}$ ]]
         verify_adapter() {
-          [[ -s "$ADAPTER_PATH" ]] || return 1
-          [[ $(head -c 4 "$ADAPTER_PATH") == GGUF ]] || return 1
+          [[ -s "$ADAPTER_PATH" && $(head -c 4 "$ADAPTER_PATH") == GGUF ]] || return 1
           local size=$(stat -c%s "$ADAPTER_PATH")
           [[ $size -gt 1000000 && $size -lt 200000000 ]] || return 1
-          [[ -z "$ASHA" ]] || [[ $ASHA =~ ^[a-f0-9]{64}$ && $(sha256sum "$ADAPTER_PATH" | cut -d" " -f1) == "$ASHA" ]]
+          [[ $(sha256sum "$ADAPTER_PATH" | cut -d" " -f1) == "$ASHA" ]]
         }
         if ! verify_adapter; then
+          [[ "$AURL" == https://* ]]
           rm -f "$ADAPTER_PATH"
-          if [[ -n "$AURL" ]]; then
-            fetch_adapter() (
-              tmp=$(mktemp "$(dirname "$ADAPTER_PATH")/.adapter.XXXXXX") || exit 1
-              trap 'rm -f "$tmp"' EXIT
-              curl --max-filesize 200000000 -fsSL --connect-timeout 20 --max-time 300 -o "$tmp" "$AURL" &&
-                mv "$tmp" "$ADAPTER_PATH"
-            )
-            retry fetch_adapter >/dev/null 2>&1 || true
-          fi
+          mkdir -p "$(dirname "$ADAPTER_PATH")"
+          tmp=$(mktemp "$(dirname "$ADAPTER_PATH")/.adapter.XXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          curl --proto '=https' --proto-redir '=https' --max-filesize 200000000 -fsSL --connect-timeout 20 --max-time 300 -o "$tmp" "$AURL"
+          mv "$tmp" "$ADAPTER_PATH"
+          verify_adapter
         fi
-        if verify_adapter; then
-          echo "adapter_sha256=$(sha256sum "$ADAPTER_PATH" | cut -d" " -f1) combo=parent+adapter"
-        else
-          rm -f "$ADAPTER_PATH"
-          echo "no verified adapter this generation; child combo = parent (HOLD expected)"
-        fi
+        echo "configured adapter verified"
     - name: Save adapter GGUF to generation+hash cache (shard 0 only)
       if: inputs.shard == '0' && inputs.adapter_sha256 != ''
       continue-on-error: true
@@ -111,17 +83,9 @@ runs:
       with:
         path: ${{ env.ADAPTER_PATH }}
         key: aios-adapter-gen${{ env.GEN }}-${{ inputs.adapter_sha256 }}
-    - name: Fallback 7B to runner temp only if 14B rung unavailable (never cached)
-      shell: bash
-      run: |
-        if [[ ! -s "$MODEL_DIR/$MODEL_FILE" ]]; then
-          bash tools/fallback.sh || true
-        fi
-        df -h . | tail -1; free -m | head -2
     - name: Build llama.cpp (build tree temp, deleted on consumption)
       shell: bash
       run: |
-        source tools/retry.sh
         build_cli() (
           tmp=$(mktemp -d) || exit 1
           trap 'rm -rf "$tmp"' EXIT
@@ -131,6 +95,5 @@ runs:
             mkdir -p "$LLAMA_DIR" &&
             install "$tmp/build/bin/llama-cli" "$LLAMA_DIR/llama-cli"
         )
-        if [[ -s "$MODEL_DIR/$MODEL_FILE" || -s "$RUNNER_TEMP/$FALLBACK_FILE" ]]; then
-          retry build_cli >/dev/null 2>&1 || true
-        fi
+        [[ -s "$MODEL_DIR/$MODEL_FILE" ]]
+        build_cli

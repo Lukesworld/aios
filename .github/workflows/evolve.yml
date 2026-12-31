@@ -8,10 +8,11 @@ on:
                       description: "0 = dynamic controller decides from measured state"}
       cycle_minutes: {required: false, default: "auto",
                       description: "auto = dynamic controller decides 5-60; integer = model/human proposal, bounds-validated"}
-      require_model: {required: false, default: "false",
+      require_model: {required: false, default: "true",
                       description: "true = hard-fail if model generation unavailable (no fallback)"}
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: evolve
   cancel-in-progress: false
@@ -24,11 +25,14 @@ env:
   DAILY: ${{ vars.DAILY_CYCLE_BUDGET || '8' }}
   ENABLED: ${{ vars.CONTINUOUS || 'off' }}
   STRICT: ${{ inputs.require_model }}
+  AIOS_ATTEMPTS: '2'
   MODEL_FILE: qwen2.5-coder-14b-instruct-q4_k_m.gguf
   MODEL_URL: https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct-GGUF/resolve/main/qwen2.5-coder-14b-instruct-q4_k_m.gguf
   FALLBACK_SHA256: ${{ vars.FALLBACK_SHA256 }}
   FALLBACK_FILE: qwen2.5-coder-7b-instruct-q4_k_m.gguf
   FALLBACK_URL: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/qwen2.5-coder-7b-instruct-q4_k_m.gguf
+  MODEL_SHA256: ${{ vars.MODEL_SHA256 || 'c1e659736d89ac1065fb495330fb824d94001974a4bfa78e7270e43476a8d940' }}
+  ADAPTER_SHA256: ${{ vars.ADAPTER_SHA256 || 'none' }}
   MODEL_DIR: /home/runner/.cache/aios-models
   LLAMA_DIR: /home/runner/.cache/llama.cpp
   ADAPTER_PATH: /home/runner/.cache/aios-models/adapter.gguf
@@ -38,7 +42,7 @@ jobs:
     # fleet work or dispatch. Duplicate dispatchers see RESERVED and
     # stand down (brake --purpose dispatch refuses reserved gens).
     if: github.event.repository.fork == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_attempt == 1
-    permissions: {contents: write}
+    permissions: {contents: write, actions: read}
     runs-on: ubuntu-latest
     outputs:
       allow: ${{ steps.cycle.outputs.allow || 'false' }}
@@ -46,15 +50,19 @@ jobs:
       rows_per_shard: ${{ steps.cycle.outputs.rows_per_shard }}
       mode: ${{ steps.cycle.outputs.mode }}
       decision_id: ${{ steps.cycle.outputs.decision_id }}
+      ledger_commit: ${{ steps.receipt.outputs.ledger_commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ github.event.repository.default_branch }}"}
       - id: check
+        env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           [[ $GEN =~ ^(0|[1-9][0-9]{0,8})$ && $ROWS_IN =~ ^(0|[1-9][0-9]{0,2})$ && $ROWS_IN -le 200 ]]
           [[ $CYCLE_IN == auto || $CYCLE_IN =~ ^([5-9]|[1-5][0-9]|60)$ ]]
           [[ $SEED =~ ^(0|[1-9][0-9]{0,9})$ && $SEED -le 2147483647 ]]
-          [[ $STRICT == true || $STRICT == false ]]
+          [[ $STRICT == true ]]
+          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
+          python3 tools/resume_guard.py ci
           python3 tools/brake.py --purpose reserve --generation "$GEN" --max-generations "$MAX_GEN" --daily-budget "$DAILY" --continuous "$ENABLED"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: {go-version: '1.27.5'}
@@ -93,19 +101,35 @@ jobs:
             python3 tools/ledger.py --ledger ledger/ledger.jsonl --generation "$GEN" --eval '{"verdict":"RESERVED","pending":true}'
             git add ledger/ledger.jsonl
             git commit -m "Reserve generation $GEN"
-            source tools/retry.sh
-            retry git push
+            if ! git push; then
+              [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$(git rev-parse HEAD)" ]]
+            fi
           else
             echo "generation $GEN already RESERVED and pushed before dispatch"
           fi
+      - id: receipt
+        if: steps.check.outputs.allow == 'true' && steps.cycle.outputs.allow == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROWS: ${{ steps.cycle.outputs.rows_per_shard }}
+        run: |
+          python3 tools/resume_guard.py create --generation "$GEN" --seed "$SEED" --rows "$ROWS" --strict "$STRICT" --model-sha256 "$MODEL_SHA256" --adapter-sha256 "$ADAPTER_SHA256"
+          python3 tools/resume_guard.py verify --generation "$GEN" --seed "$SEED" --rows "$ROWS" --strict "$STRICT" --model-sha256 "$MODEL_SHA256" --adapter-sha256 "$ADAPTER_SHA256"
+      - if: steps.check.outputs.allow == 'true' && steps.cycle.outputs.allow == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reservation-receipt
+          path: reservation/receipt.json
+          retention-days: 90
+          if-no-files-found: error
   fleet:
     needs: reserve
     env:
       ROWS: ${{ needs.reserve.outputs.rows_per_shard }}
       CYCLE_MINUTES: ${{ needs.reserve.outputs.cycle_minutes }}
       CYCLE_MODE: ${{ needs.reserve.outputs.mode }}
-    if: needs.reserve.outputs.allow == 'true' && github.run_attempt == 1
-    permissions: {contents: read}
+    if: needs.reserve.outputs.allow == 'true' && github.run_attempt <= 2
+    permissions: {contents: read, actions: read}
     strategy:
       fail-fast: false
       matrix:
@@ -137,17 +161,31 @@ jobs:
         with: {node-version: '26.15.1'}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: '3.15.3'}
-      - uses: ./.github/actions/model-setup
-        with: {shard: "${{ matrix.shard }}", model_sha256: "${{ vars.MODEL_SHA256 }}", adapter_sha256: "${{ vars.ADAPTER_SHA256 }}", adapter_url: "${{ vars.ADAPTER_URL }}"}
-      - name: Same-model shard work (role by matrix, silent ladder, retries)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: reservation-receipt, path: reservation}
+      - name: Verify exact live reservation (including resumed attempts)
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: python3 tools/resume_guard.py verify --generation "$GEN" --seed "$SEED" --rows "$ROWS" --strict "$STRICT" --model-sha256 "$MODEL_SHA256" --adapter-sha256 "$ADAPTER_SHA256"
+      - id: model_setup
+        uses: ./.github/actions/model-setup
+        with: {shard: "${{ matrix.shard }}", model_sha256: "${{ env.MODEL_SHA256 }}", adapter_sha256: "${{ vars.ADAPTER_SHA256 }}", adapter_url: "${{ vars.ADAPTER_URL }}"}
+      - name: Publish transient recovery marker
+        if: failure() && steps.model_setup.outcome == 'failure' && hashFiles('recovery-marker/transient.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: transient-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: recovery-marker/transient.json
+          retention-days: 3
+          if-no-files-found: error
+      - name: Same-model shard work (strict real pinned model)
         env:
           LLAMA_CLI: /home/runner/.cache/llama.cpp/llama-cli
           MODEL_PATH: /home/runner/.cache/aios-models/qwen2.5-coder-14b-instruct-q4_k_m.gguf
         run: |
           EXTRA=""
           if [ "$STRICT" = "true" ]; then EXTRA="--require-model"; fi
-          export FALLBACK_MODEL_PATH="$RUNNER_TEMP/$FALLBACK_FILE"
-          timeout --signal=TERM --kill-after=5s 900s python3 data/model_shard.py --runner-fallback --seed "$((SEED*20+${{ matrix.shard }}))" --timeout 300 \
+          export FALLBACK_MODEL_PATH=/nonexistent
+          timeout --signal=TERM --kill-after=5s 900s python3 data/model_shard.py --seed "$((SEED*20+${{ matrix.shard }}))" --timeout 300 \
             --role ${{ matrix.role }} --count "$ROWS" --generation "$GEN" \
             --out shard-${{ matrix.shard }}.jsonl $EXTRA
           python3 - "shard-${{ matrix.shard }}.jsonl" <<'PY'
@@ -162,7 +200,7 @@ jobs:
           LLAMA_CLI: /home/runner/.cache/llama.cpp/llama-cli
           MODEL_PATH: /home/runner/.cache/aios-models/qwen2.5-coder-14b-instruct-q4_k_m.gguf
         run: |
-          export FALLBACK_MODEL_PATH="$RUNNER_TEMP/$FALLBACK_FILE"
+          export FALLBACK_MODEL_PATH=/nonexistent
           EXTRA=""
           if [ "$STRICT" = "true" ]; then EXTRA="--require-model"; fi
           # shard 14 = parent combo (no adapter); 15/16 = child combo
@@ -194,8 +232,7 @@ jobs:
       - name: Admin role - fleet policy + ledger/shared-memory verification
         if: matrix.role == 'admin'
         run: |
-          source tools/retry.sh
-          retry go run ./fleet
+          go run ./fleet
           go test ./fleet/ -race -count=1
           node --test js/test_workers.mjs delivery/test_delivery.mjs
           python3 tools/minhash.py --self-test && python3 tools/metrics.py && python3 eval/harness.py
@@ -224,8 +261,8 @@ jobs:
     # APPROVEd generator rows. Width tradeoff: 16+4 sequential waves
     # instead of 20 parallel theatre.
     needs: [reserve, fleet]
-    if: github.run_attempt == 1
-    permissions: {contents: read}
+    if: github.run_attempt <= 2
+    permissions: {contents: read, actions: read}
     strategy:
       fail-fast: false
       matrix:
@@ -241,8 +278,22 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: {pattern: shard-*, path: incoming, merge-multiple: true}
-      - uses: ./.github/actions/model-setup
-        with: {shard: "${{ matrix.shard }}", model_sha256: "${{ vars.MODEL_SHA256 }}", adapter_sha256: "${{ vars.ADAPTER_SHA256 }}", adapter_url: "${{ vars.ADAPTER_URL }}"}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: reservation-receipt, path: reservation}
+      - name: Verify exact live reservation (including resumed attempts)
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: python3 tools/resume_guard.py verify --generation "$GEN" --seed "$SEED" --rows "$ROWS" --strict "$STRICT" --model-sha256 "$MODEL_SHA256" --adapter-sha256 "$ADAPTER_SHA256"
+      - id: model_setup
+        uses: ./.github/actions/model-setup
+        with: {shard: "${{ matrix.shard }}", model_sha256: "${{ env.MODEL_SHA256 }}", adapter_sha256: "${{ vars.ADAPTER_SHA256 }}", adapter_url: "${{ vars.ADAPTER_URL }}"}
+      - name: Publish transient recovery marker
+        if: failure() && steps.model_setup.outcome == 'failure' && hashFiles('recovery-marker/transient.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: transient-shard-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: recovery-marker/transient.json
+          retention-days: 3
+          if-no-files-found: error
       - name: Curate real generator rows (verdict per source row)
         env:
           LLAMA_CLI: /home/runner/.cache/llama.cpp/llama-cli
@@ -250,8 +301,8 @@ jobs:
         run: |
           EXTRA=""
           if [ "$STRICT" = "true" ]; then EXTRA="--require-model"; fi
-          export FALLBACK_MODEL_PATH="$RUNNER_TEMP/$FALLBACK_FILE"
-          timeout --signal=TERM --kill-after=5s 1800s python3 data/model_shard.py --seed "$((SEED*20+${{ matrix.shard }}))" --timeout 300 \
+          export FALLBACK_MODEL_PATH=/nonexistent
+          timeout --signal=TERM --kill-after=5s 1800s python3 data/model_shard.py --seed "$((SEED*20+${{ matrix.shard }}))" --timeout 100 --max-tokens 24 \
             --role curate --generation "$GEN" --input-dir incoming \
             --partition "${{ matrix.partition }}" \
             --out shard-${{ matrix.shard }}.jsonl $EXTRA
@@ -267,108 +318,90 @@ jobs:
     needs: [reserve, fleet, curate]
     env:
       ROWS: ${{ needs.reserve.outputs.rows_per_shard }}
-      CYCLE_MINUTES: ${{ needs.reserve.outputs.cycle_minutes }}
-      CYCLE_MODE: ${{ needs.reserve.outputs.mode }}
-      DECISION_ID: ${{ needs.reserve.outputs.decision_id }}
-    if: github.run_attempt == 1
-    permissions: {contents: write}
+    if: github.run_attempt <= 2
+    permissions: {contents: read, actions: read}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {ref: "${{ github.event.repository.default_branch }}"}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: "${{ needs.reserve.outputs.ledger_commit }}", persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: reservation-receipt, path: reservation}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with: {pattern: shard-*, path: incoming, merge-multiple: true}
-      - name: Merge, curate-gate, hash dataset + provenance manifest
+      - name: Verify live reservation
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: python3 tools/resume_guard.py verify --generation "$GEN" --seed "$SEED" --rows "$ROWS" --strict "$STRICT" --model-sha256 "$MODEL_SHA256" --adapter-sha256 "$ADAPTER_SHA256"
+      - name: Independently verify exact curation and build dataset (no write token or generated code execution)
         run: |
+          python3 tools/publish_dataset.py inspect
           python3 tools/assemble.py
           sha256sum dataset.jsonl > dataset.sha256
-          python3 orchestrator/orchestrate.py --validate next-proposal.json
-          go run ./fleet --validate next-proposal.json
-          # Exact shipped combo gate: parent candidates (parent GGUF)
-          # vs child candidates (parent GGUF + adapter GGUF --lora),
-          # tiered v2 held-out, execution-scored. Smoke is fallback
-          # only when candidates are absent, and can never PROMOTE.
-          if [[ -s incoming/eval-candidates-parent.jsonl && -s incoming/eval-candidates-child-15.jsonl ]]; then
-            python3 eval/eval.py --parent incoming/eval-candidates-parent.jsonl \
-              --child incoming/eval-candidates-child-15.jsonl > eval.json || true
-          else
-            bash tools/smoke.sh > eval.json
-          fi
-          cat eval.json
+          python3 - <<'PYHOLD'
+          import json,sys
+          sys.path.insert(0,'tools')
+          from publish_dataset import HOLD
+          open("eval.json","w").write(json.dumps(HOLD,sort_keys=True)+"\n")
+          PYHOLD
           for file in dataset.jsonl dataset.manifest.json eval.json next-plan.json next-proposal.json; do
             python3 tools/shared_memory.py put "$file" --kind "$file" --generation "$GEN"
           done
           python3 tools/shared_memory.py verify
           python3 tools/shared_memory.py list > shared-memory-manifest.jsonl
-          H=$(cut -d' ' -f1 dataset.sha256)
-          HEAD_HASH=$(python3 -c 'import json;print(json.loads(open("shared-memory/index.jsonl").readlines()[-1])["entry_hash"])')
-          EVAL_JSON=$(python3 -c '
-          import json,os
-          ev=json.load(open("eval.json"))
-          head=json.loads(open("shared-memory/index.jsonl").readlines()[-1])["entry_hash"]
-          man=json.load(open("dataset.manifest.json"))
-          rungs=man.get("rung_counts",{}); tot=max(1,sum(rungs.values()))
-          print(json.dumps({"verdict":"CYCLE","training_pending":True,"gate":ev.get("verdict"),
-            "parent":ev.get("parent"),"child":ev.get("child"),
-            "eval_version":ev.get("eval_version"),"shared_head":head,
-            "controller":{"mode":os.environ.get("CYCLE_MODE"),
-              "cycle_minutes":int(os.environ.get("CYCLE_MINUTES") or 0),
-              "decision_id":os.environ.get("DECISION_ID"),"generation":int(os.environ.get("GEN") or 0)},
-            "controller_outcome":{
-              "eval_gain":(ev.get("child") or 0)-(ev.get("parent") or 0)
-                if isinstance(ev.get("child"),(int,float)) else 0,
-              "fallback_rate":round(1-rungs.get("model-14b",0)/tot,4),
-              "dataset_rows":man.get("rows",0),
-              "accepted_per_runner_hour":round(man.get("rows",0)/(20*max(1,int(os.environ.get("CYCLE_MINUTES") or 60))/60),2)}}))')
-          python3 tools/ledger.py --ledger ledger/ledger.jsonl --generation "$GEN" --data-hash "$H" --artefact-hash "$HEAD_HASH" --eval "$EVAL_JSON"
-          python3 tools/ledger.py --ledger ledger/ledger.jsonl --verify
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          mkdir assembly
+          mv dataset.jsonl dataset.sha256 dataset.manifest.json eval.json next-plan.json next-proposal.json shared-memory shared-memory-manifest.jsonl assembly/
+          python3 tools/publish_dataset.py prepare
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: dataset-gen${{ inputs.generation }}
+          name: assembly-candidate
+          path: assembly/
           retention-days: 90
-          path: |
-            dataset.jsonl
-            dataset.sha256
-            dataset.manifest.json
-            eval.json
-            next-plan.json
-            next-proposal.json
-            shared-memory/
-            shared-memory-manifest.jsonl
-            ledger/ledger.jsonl
-      - id: finish
+          if-no-files-found: error
+  publish:
+    needs: [reserve, assemble]
+    if: github.run_attempt <= 2
+    permissions: {contents: write, actions: read}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: "${{ needs.reserve.outputs.ledger_commit }}", persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: reservation-receipt, path: reservation}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: assembly-candidate, path: assembly}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {pattern: shard-*, path: incoming, merge-multiple: true}
+      - name: Trusted deterministic publication only (no model or generated code)
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: python3 tools/publish_dataset.py publish
+      - name: Prepare exact committed supervised training handoff
         run: |
-          git config user.name fleet
-          git config user.email fleet@newmanventures.io
-          git add ledger/ledger.jsonl
-          git commit -m "Complete generation $GEN"
-          source tools/retry.sh
-          retry git push
-          python3 tools/brake.py --purpose dispatch --generation "$((GEN+1))" --max-generations "$MAX_GEN" --daily-budget "$DAILY" --continuous "$ENABLED"
-      - name: Prepare verified supervised Colab handoff
-        run: |
+          cp assembly/dataset.jsonl assembly/dataset.sha256 ./
           python3 tools/make_colab_handoff.py --generation "$GEN" --run-id "$GITHUB_RUN_ID" --out colab-handoff
           python3 tools/handoff_state.py --ledger ledger/ledger.jsonl --generation "$GEN" --handoff colab-handoff > colab-handoff/status.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+          cp -r assembly released-dataset
+          mkdir released-dataset/ledger
+          cp ledger/ledger.jsonl released-dataset/ledger/
+      - id: dataset-existing
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: python3 tools/publish_dataset.py artifact-state --name "dataset-gen$GEN" --root released-dataset
+      - if: steps.dataset-existing.outputs.existing == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dataset-gen${{ inputs.generation }}
+          path: released-dataset/
+          retention-days: 90
+          if-no-files-found: error
+      - id: handoff-existing
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: python3 tools/publish_dataset.py artifact-state --name "colab-handoff-gen$GEN" --root colab-handoff
+      - if: steps.handoff-existing.outputs.existing == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: colab-handoff-gen${{ inputs.generation }}
           path: colab-handoff/
           retention-days: 3
           if-no-files-found: error
-      - id: reserve-next
-        if: steps.finish.outputs.allow == 'true'
-        run: |
-          # RESERVED for NEXT generation, pushed BEFORE dispatch.
-          # If this push fails the job fails and dispatch never runs.
-          python3 tools/ledger.py --ledger ledger/ledger.jsonl --generation "$((GEN+1))" --eval '{"verdict":"RESERVED","pending":true}'
-          git add ledger/ledger.jsonl
-          git commit -m "Reserve generation $((GEN+1))"
-          source tools/retry.sh
-          retry git push
-      - if: steps.finish.outputs.allow == 'true' && steps.reserve-next.outcome == 'success'
-        env: {GH_TOKEN: "${{ secrets.FLEET_PAT }}"}
-        run: |
-          read -r seed count < <(python3 -c 'import json;p=json.load(open("next-proposal.json"))["params"];print(p["seed"],p["count"])')
-          source tools/retry.sh
-          retry gh workflow run evolve.yml -f generation="$((GEN+1))" -f seed="$seed" -f rows_per_shard=0 -f cycle_minutes=auto -f require_model="$STRICT"
+      # No next dispatch here. brake.py holds until the owner-controlled,
+      # independently verified training review binds the exact CYCLE.
