@@ -59,7 +59,7 @@ jobs:
           path: raw-source/
           retention-days: 90
           if-no-files-found: error
-  curate:
+  curate-canary:
     needs: recover-source
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -68,6 +68,61 @@ jobs:
       matrix:
         include:
           - {shard: 10, partition: "0/4"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {name: recovery-source-gen0, path: raw-source}
+      - name: Reverify and normalize source from immutable archives
+        run: python3 tools/recover_gen0.py prepare
+      - uses: ./.github/actions/model-setup
+        with:
+          shard: "${{ matrix.shard }}"
+          model_sha256: "${{ env.MODEL_SHA256 }}"
+          adapter_sha256: ""
+          adapter_url: ""
+      - name: Require exact original base and real curator verdicts
+        env:
+          AIOS_ATTEMPTS: '2'
+        run: |
+          [[ -x "$LLAMA_CLI" && -s "$MODEL_PATH" ]]
+          echo "$MODEL_SHA256  $MODEL_PATH" | sha256sum --check --strict
+          [[ ! -e "$ADAPTER_PATH" ]]
+          export FALLBACK_MODEL_PATH=/nonexistent
+          # A real, bounded synthetic prompt tests the exact literal-escape transport before any real row.
+          python3 - <<'PYCODE'
+          import os,sys
+          sys.path.insert(0,"data")
+          from model_shard import curation_prompt, model_generate, strict_verdict, CURATE_GRAMMAR, ModelFailure
+          try:
+              prompt=curation_prompt('Example: print("hello")\nLiteral backslash\\, café.')
+              verdict=strict_verdict(model_generate(os.environ["LLAMA_CLI"],os.environ["MODEL_PATH"],prompt,24,100,grammar=CURATE_GRAMMAR))
+              print("LIVE_LITERAL_ESCAPE_CANARY_PASS", verdict)
+          except ModelFailure as exc:
+              print("LIVE_LITERAL_ESCAPE_CANARY_FAIL", exc.code)
+              raise SystemExit(1)
+          PYCODE
+          timeout --signal=TERM --kill-after=5s 1800s python3 data/model_shard.py \
+            --seed "${{ matrix.shard }}" --role curate --generation 0 \
+            --input-dir incoming --partition "${{ matrix.partition }}" \
+            --max-tokens 24 --timeout 100 --lora /nonexistent --require-model \
+            --out shard-${{ matrix.shard }}.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: recovery-curator-${{ matrix.shard }}
+          path: |
+            shard-${{ matrix.shard }}.jsonl
+            shard-${{ matrix.shard }}.jsonl.provenance.json
+          retention-days: 90
+          if-no-files-found: error
+  curate:
+    needs: [recover-source, curate-canary]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
           - {shard: 11, partition: "1/4"}
           - {shard: 12, partition: "2/4"}
           - {shard: 13, partition: "3/4"}
@@ -106,7 +161,7 @@ jobs:
           retention-days: 90
           if-no-files-found: error
   assemble:
-    needs: [recover-source, curate]
+    needs: [recover-source, curate-canary, curate]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

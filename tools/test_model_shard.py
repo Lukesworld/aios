@@ -23,6 +23,42 @@ FAKE = r'''#!/usr/bin/env python3
 import os, pathlib, sys, time
 args = sys.argv[1:]
 prompt = args[args.index("-p")+1]
+def upstream_escapes(text):
+    # Exact v1.2.0 common/common.cpp supported single-pass escape handling.
+    raw = text.encode("utf-8")
+    result = bytearray()
+    i = 0
+    escapes = {ord("n"): 10, ord("r"): 13, ord("t"): 9, 39: 39, 34: 34, 92: 92}
+    while i < len(raw):
+        char = raw[i]
+        if char == 92 and i + 1 < len(raw):
+            i += 1
+            char = raw[i]
+            if char in escapes:
+                result.append(escapes[char])
+            elif char == ord("x") and i + 2 < len(raw):
+                value = raw[i+1:i+3]
+                try:
+                    # strtol consumes both characters, including a sign.
+                    v = int(value, 16)
+                    valid = value[-1:] in tuple(bytes([n]) for n in b"0123456789abcdefABCDEF")
+                except ValueError:
+                    valid = False
+                if valid:
+                    result.append(v % 256)
+                    i += 2
+                else:
+                    result.extend((92,char))
+            else:
+                result.extend((92,char))
+        else:
+            result.append(char)
+        i += 1
+    return result.decode("utf-8", errors="surrogateescape")
+if "--no-escape" not in args:
+    prompt = upstream_escapes(prompt)
+if prompt.endswith("\n"):
+    prompt = prompt[:-1]
 path = pathlib.Path(args[args.index("--output-file")+1])
 body = os.environ.get("FAKE_ASSISTANT", "APPROVE")
 mode = os.environ.get("FAKE_MODE", "ok")
@@ -156,6 +192,46 @@ class Tests(unittest.TestCase):
         r,out=self.curate(self.example("Loading model... \x08 stdout contamination"))
         self.assertNotEqual(r.returncode,0)
         self.assertIn("polluted generator",r.stdout)
+    def test_escape_default_vs_preserved_literal(self):
+        # The source prompt contains JSON escape sequences for multiline
+        # training data; the pinned default converts them before echo.
+        prompt = ms.curation_prompt("Code: return literal " + chr(92) + "n" + chr(10) + '"quoted"')
+        self.assertIn("--no-escape",ms.build_cmd("llama-cli","parent",prompt,24))
+        original = ms.build_cmd
+        def old_command(*args, **kwargs):
+            cmd = original(*args,**kwargs)
+            cmd.remove("--no-escape")
+            return cmd
+        with patch.object(ms,"build_cmd",old_command):
+            with self.assertRaisesRegex(ms.ModelFailure,"transcript_mismatch_prefix"):
+                self.generate(prompt)
+        self.assertEqual(self.generate(prompt),"APPROVE")
+
+    def test_footer_mismatch_distinguished(self):
+        with self.assertRaisesRegex(ms.ModelFailure,"transcript_mismatch_footer"):
+            ms.parse_transcript(b"User:\nx\n\nAssistant:\nAPPROVE", "x")
+
+    def test_exact_first_partition_rows_legacy_vs_fixed(self):
+        archive=os.environ.get("AIOS_RECOVERY_FIXTURE")
+        if not archive:
+            self.skipTest("optional exact-run fixture not available in normal CI")
+        with zipfile.ZipFile(archive) as z:
+            rows=[json.loads(line) for line in z.read("salvage-candidate.jsonl").splitlines()]
+        rows.sort(key=lambda r:(r["source_shard"],int(r["source_id"].rsplit("-",1)[-1])))
+        original = ms.build_cmd
+        def old_command(*args, **kwargs):
+            cmd = original(*args,**kwargs)
+            cmd.remove("--no-escape")
+            return cmd
+        for partition, row in enumerate(rows[:4]):
+            with self.subTest(partition=partition):
+                prompt=ms.curation_prompt(row["text"])
+                # No raw prompts printed in tests or logs.
+                with patch.object(ms,"build_cmd",old_command):
+                    with self.assertRaisesRegex(ms.ModelFailure,"transcript_mismatch_prefix"):
+                        self.generate(prompt)
+                self.assertEqual(self.generate(prompt),"APPROVE")
+
     def test_exact_recovered_rows(self):
         archive=os.environ.get("AIOS_RECOVERY_FIXTURE")
         if not archive:
