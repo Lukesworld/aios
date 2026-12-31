@@ -8,11 +8,11 @@ class Scenarios(unittest.TestCase):
     def test_strong_gain_hungry_long_evolution(self):
         p = decide({**BASE, "eval_gain_slope": 0.05, "dataset_rows": 100})
         self.assertEqual(p["mode"], "evolution"); self.assertGreaterEqual(p["cycle_minutes"], 45)
-        self.assertEqual(p["role_mix"]["generate"], 12)
+        self.assertEqual(p["role_mix"]["generate"], 10)
     def test_high_fallback_pulse_floor(self):
         p = decide({**BASE, "fallback_rate": 0.9})
         self.assertEqual((p["mode"], p["cycle_minutes"]), ("pulse", 5))
-        self.assertEqual(p["role_mix"]["eval"], 5)
+        self.assertEqual(p["role_mix"]["eval"], 3)
     def test_no_colab_never_evolves(self):
         p = decide({**BASE, "colab_available": False, "eval_gain_slope": 0.09})
         self.assertEqual(p["mode"], "pulse"); self.assertLessEqual(p["cycle_minutes"], 10)
@@ -101,6 +101,14 @@ class Scenarios(unittest.TestCase):
         p = decide({**BASE, "eval_gain_slope": 0.03}, history=bad)
         q = decide({**BASE, "eval_gain_slope": 0.03}, history=good)
         self.assertLessEqual(p["cycle_minutes"], q["cycle_minutes"])
+    def test_wrong_topology(self):
+        p = decide(BASE)
+        p["role_mix"].update(generate=12, curate=3, eval=2)
+        self.assertTrue(validate_plan(p))
+        q = decide(BASE, proposal={"role_mix": p["role_mix"]})
+        self.assertTrue(q["proposal"].startswith("rejected"))
+        self.assertEqual(q["role_mix"], decide(BASE)["role_mix"])
+
     def test_workload_guards(self):
         self.assertLessEqual(decide(BASE)["rows_per_shard"], 6)
         self.assertLessEqual(decide({**BASE,"failure_streak":1})["rows_per_shard"], 2)

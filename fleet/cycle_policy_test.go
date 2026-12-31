@@ -4,7 +4,7 @@ import "testing"
 
 func validPlan() CyclePlan {
 	return CyclePlan{Mode: "evolution", CycleMinutes: 51, RowsPerShard: 6,
-		RoleMix: map[string]int{"generate": 12, "curate": 3, "eval": 2,
+		RoleMix: map[string]int{"generate": 10, "curate": 4, "eval": 3,
 			"quantize": 1, "admin": 1, "orchestrate": 1},
 		Inputs: &CycleInputs{ColabAvailable: true, FallbackRate: 0.1, Continuous: "on", DailyBudgetRemaining: 8, GenerationsRemaining: 100}}
 }
@@ -23,7 +23,8 @@ func TestCyclePlanDenials(t *testing.T) {
 		func(p *CyclePlan) { p.CycleMinutes = 10 }, // evolution < 15
 		func(p *CyclePlan) { p.RowsPerShard = 7 },
 		func(p *CyclePlan) { p.RoleMix["generate"] = 13 }, // bound + sum
-		func(p *CyclePlan) { p.RoleMix["curate"] = 4 },    // sum 21
+		func(p *CyclePlan) { p.RoleMix["curate"] = 5 },    // sum 21
+		func(p *CyclePlan) { p.RoleMix["generate"], p.RoleMix["eval"] = 9, 4 },
 		func(p *CyclePlan) { delete(p.RoleMix, "eval") },
 		func(p *CyclePlan) { p.Inputs.FallbackRate = 0.9 },
 		func(p *CyclePlan) { p.Inputs.FailureStreak = 1 },

@@ -390,7 +390,15 @@ def eval_candidates(a, rungs, lora_path, combo, adapter_sha, attempts, base):
     """Generate held-out candidates with the EXACT shipped combo
     (parent GGUF + adapter GGUF --lora, or parent alone when no
     adapter). Fallback rung = empty code, scored honestly as fail."""
-    tasks = [json.loads(l) for l in open(a.eval_candidates) if l.strip()]
+    with open(a.eval_candidates, "rb") as source:
+        raw = source.read()
+    tasks = [json.loads(line) for line in raw.splitlines()]
+    origin = {"shard": int(os.environ["EVAL_SHARD"]),
+              "run_id": int(os.environ["GITHUB_RUN_ID"]),
+              "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+              "heldout_sha256": hashlib.sha256(raw).hexdigest()}
+    if origin["shard"] not in (14, 15, 16) or origin["run_id"] <= 0 or origin["attempt"] not in (1, 2):
+        raise ValueError("invalid evaluation origin")
     counts = {}
     h = hashlib.sha256()
     with open(a.out, "w") as out:
@@ -402,12 +410,12 @@ def eval_candidates(a, rungs, lora_path, combo, adapter_sha, attempts, base):
                 return 1
             label = label or "deterministic-fallback"
             counts[label] = counts.get(label, 0) + 1
-            rec = {"id": t["id"], "code": text or "", "rung": label,
+            rec = {**origin, "id": t["id"], "code": text or "", "rung": label,
                    "generation": a.generation, "combo_hash": combo,
                    "adapter_sha256": adapter_sha}
             line = json.dumps(rec, sort_keys=True) + "\n"
             out.write(line); out.flush(); h.update(line.encode())
-    provenance = {"seed": a.seed, "role": "eval", "rows": len(tasks),
+    provenance = {**origin, "seed": a.seed, "role": "eval", "rows": len(tasks),
                   "generation": a.generation, "combo_hash": combo,
                   "adapter_sha256": adapter_sha, "counts": counts,
                   "model": MODEL_ID, "fallback_model": FALLBACK_MODEL_ID,

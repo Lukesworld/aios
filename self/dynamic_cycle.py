@@ -5,7 +5,7 @@ decides. Supersedes fixed one-hour cycle (hour is now the ceiling,
 5-min pulse the floor). Inputs are measured state, not vibes:
 tok/s, cache warm/cold, eval-gain slope, fallback rate, dataset
 size, Colab availability, brakes/budget. Outputs cycle minutes,
-rows/shard, role mix (sums to 20 runners), pulse vs evolution.
+rows/shard, fixed 20-shard topology, pulse vs evolution.
 
 Model proposes, deterministic bounds dispose: a model proposal is
 adopted only inside the same bounds fleet/cycle_policy.go enforces
@@ -26,7 +26,7 @@ def rows_for(tok_s, seconds, tokens_per_row=256, slots=1, efficiency=0.85):
 
 MIN_MIN, MAX_MIN, PULSE_MAX, EVOL_MIN = 5, 60, 10, 15
 RUNNERS = 20
-ROLE_BOUNDS = {"generate": (6, 12), "curate": (2, 6), "eval": (2, 5),
+ROLE_BOUNDS = {"generate": (10, 10), "curate": (4, 4), "eval": (3, 3),
                "quantize": (1, 1), "admin": (1, 1), "orchestrate": (1, 1)}
 ROWS_CAP = 6
 
@@ -110,20 +110,7 @@ def learn_bias(history):
     return bias
 
 def _role_mix(mode, slope, fallback, dataset_rows):
-    if mode == "pulse":  # diagnose: eval/curate heavy, generate light
-        mix = {"generate": 8, "curate": 4, "eval": 5,
-               "quantize": 1, "admin": 1, "orchestrate": 1}
-    elif slope < 0:      # regressing: curate/eval gate harder
-        mix = {"generate": 9, "curate": 5, "eval": 3,
-               "quantize": 1, "admin": 1, "orchestrate": 1}
-    elif dataset_rows < 500:  # hungry: generate heavy
-        mix = {"generate": 12, "curate": 3, "eval": 2,
-               "quantize": 1, "admin": 1, "orchestrate": 1}
-    else:
-        mix = {"generate": 10, "curate": 4, "eval": 3,
-               "quantize": 1, "admin": 1, "orchestrate": 1}
-    assert sum(mix.values()) == RUNNERS
-    return mix
+    return {role: bounds[0] for role, bounds in ROLE_BOUNDS.items()}
 
 def decide(inp, proposal=None, history=None):
     """inp keys: tok_s, cache_warm, eval_gain_slope, fallback_rate,

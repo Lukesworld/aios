@@ -43,7 +43,7 @@ type CycleInputs struct {
 }
 
 var roleBounds = map[string][2]int{
-	"generate": {6, 12}, "curate": {2, 6}, "eval": {2, 5},
+	"generate": {10, 10}, "curate": {4, 4}, "eval": {3, 3},
 	"quantize": {1, 1}, "admin": {1, 1}, "orchestrate": {1, 1},
 }
 

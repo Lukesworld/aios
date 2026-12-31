@@ -287,7 +287,7 @@ def plan(*, repo, run_id, get=github, get_bytes=api):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("mode", choices=("create", "verify", "plan", "retry", "ci"))
+    p.add_argument("mode", choices=("create", "verify", "plan", "ci"))
     p.add_argument("--receipt", default="reservation/receipt.json")
     p.add_argument("--ledger", default="ledger/ledger.jsonl")
     p.add_argument("--run-id", type=int)
@@ -322,13 +322,8 @@ def main():
              == (rec["generation"], rec["seed"], rec["rows"], rec["strict"],rec["model_sha256"],rec["adapter_sha256"]), "workflow inputs differ from reservation")
         print("current reservation verified")
     else:
-        # "retry" runs only in a separate workflow with trusted source and
-        # actions:write, no contents write. Never retry the POST itself.
         result = plan(repo=repo, run_id=run_id)
         print(json.dumps(result, sort_keys=True))
-        if a.mode == "retry":
-            api(f"repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs", post=True)
-            print("single recovery request accepted; next attempt must be independently observed")
 
 
 if __name__ == "__main__":

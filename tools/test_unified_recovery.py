@@ -45,6 +45,12 @@ class UnifiedTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.f=Fixture(Path(self.tmp.name))
     def tearDown(self):self.tmp.cleanup()
+    def test_legacy_retry_removed(self):
+        import contextlib,io
+        from unittest.mock import patch
+        with patch("sys.argv",["resume_guard.py","retry"]), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as result:r.main()
+        self.assertEqual(result.exception.code,2)
     def test_valid_once(self):
         c=self.f.discover();self.assertEqual(c["plan"]["retry_shards"],[1])
         self.f.claim(c)

@@ -56,3 +56,22 @@ recovery gating and tests change.
   be concatenated as a single score input; no candidate is executed in assembly.
 - The previous magic telemetry denominator is absent from this revision;
   tools/metrics.py uses actual runner hours. No PAT or Codespace was added.
+
+## Independent terminal review revision (local only)
+This revision extends candidate commit 227f5778bd666b4af2dbf34c04f345b8ddd06246;
+it has not been pushed or dispatched. Three material defects from independent
+review are corrected: the legacy resume_guard retry CLI is removed; dynamic
+cycle planning retains variable duration/rows but validates the exact fixed
+10/4/3/1/1/1 shard topology in Python and Go; and each held-out candidate batch
+and its provenance now bind shard, original run, producing attempt, held-out
+SHA, combo and adapter. Downloaded artifact folders remain isolated, and
+assembly and publication verify those identities independently. Successful
+attempt-one batches are accepted during a legitimate attempt-two continuation;
+a copied batch or sidecar from a different shard is refused.
+
+Origin fields are producer-reported evidence, not signature attestation against
+a compromised producer. A future hosted check must verify artifact provenance
+and actual rerun semantics. The Go compiler is unavailable locally, so the Go
+validation edits have not been compiled in this environment. No new Actions
+run was authorized. Local checks, including actual producer-to-consumer
+contract with mocked model response, do not prove GPU training or live inference.

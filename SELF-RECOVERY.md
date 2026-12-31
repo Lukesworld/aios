@@ -1,3 +1,5 @@
+> For the later one-workflow local candidate, see UNIFIED-RUNTIME.md. The old separate recovery controller and direct retry CLI are superseded by the unified claim-based recovery mode.
+
 # Bounded normal-generation recovery candidate
 
 This is a replacement candidate for the normal default-branch evolve workflow,
